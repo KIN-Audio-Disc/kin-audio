@@ -1,32 +1,41 @@
 # kin-audio
 
-The KIN audio family repository. It holds five engines:
+**kin-audio is the set of small C engines that make KIN's portable music player work:**
+they read songs, keep track of what plays next, and describe the catalogue those songs
+come from.
 
-| engine     | role |
-|------------|------|
-| `noctilio` | audio decoding and the Albatross transport state machine |
-| `luscinia` | audio architecture |
-| `weaver`   | queue, persist, load and cursor |
-| `pica`     | release catalogue format and fixtures |
-| `catalog`  | schema, work rights and playlists |
+It exists so the same audio code can be tested on a Mac or Linux machine, compiled into
+the device firmware, and reused by a browser host — without depending on a particular
+sound card or operating system.
 
-`luscinia` is specification-only at the migration commit (README and
-architecture doc, no CMake root). Its source is preserved, but the build gate
-names only engines it can actually configure and test.
+## What you can do with it
 
-Migrated from `kin-engines` at commit `34a44cdd51ae10f39dd3c4fbb1e5a448641e6a25`
-(`34a44cdd`). The engine trees were exported from that committed tree, not from
-the source repository's working copy.
+- **Play and mix songs.** [noctilio](noctilio/README.md) loads WAV data or audio bytes,
+  serves chunks to a sound card, crossfades two tracks, changes speed and pitch
+  separately, shapes output with EQ and a limiter, and can draw a zoomable spectrogram.
+  It also carries the Albatross transport state machine.
+- **Keep a playback queue.** [weaver](weaver/README.md) is an integer-only,
+  allocation-free queue: entries are 6 bytes, capacity is 64 at compile time, the
+  caller-owned store is 460 bytes, and save/load uses a versioned image over a caller
+  buffer. [weaver/docs/FORMAT.md](weaver/docs/FORMAT.md) is the frozen v1 wire contract.
+- **Build and read catalogues.** [pica](pica/README.md) defines the v2 catalog format;
+  `tools/picapack` packs a master into byte-identical images and `tools/picauthor`
+  authors the SQLite master. [catalog](catalog/docs/AUTHORITY.md) owns schema, work
+  rights and playlists.
+- **Read the design before it ships.** [luscinia](luscinia/README.md) is a
+  specification-only synthesizer engine at the migration commit: its source is
+  preserved, but it has no CMake root and is not in the build gate.
 
-## Licence
+## How it fits the KIN family
 
-AGPL-3.0 for original code (`LICENSE`). Vendored third-party components keep
-their own terms (`NOTICE`); in particular `noctilio/third_party/minimp3` is
-CC0 1.0 Universal.
+[branchOS](../branchOS) uses these engines in the device player; [leafOS](../leafOS)
+consumes the queue and catalogue through pinned artefacts. Display work is in
+[kin-graphics](../kin-graphics), input in [kin-motion](../kin-motion), connectivity in
+[kin-wireless](../kin-wireless), and diagnostics in [kin-system](../kin-system).
 
-## Build and test
+## Quick start
 
-Requires CMake >= 3.24 and Ninja. From the repository root:
+Requires CMake 3.24 or newer and Ninja. From the repository root:
 
 ```sh
 cmake --preset host-debug
@@ -34,9 +43,40 @@ cmake --build --preset host-debug
 ctest --preset host-tests --output-on-failure --no-tests=error
 ```
 
-Each engine remains its own CMake root with its own presets and build tree; the
-root gate configures and builds each family engine, then runs each engine's own
-CTest suite. `noctilio` keeps its `host-tests` test-preset mapping.
+## Proof
 
-Consumer pins (leafOS, branchOS, website, kin-connect) are updated separately
-in those repositories; this repository does not rewrite them.
+Those commands are the family gate, also run by
+[.github/workflows/gates.yml](.github/workflows/gates.yml). The root is **not** a
+superbuild: [CMakeLists.txt](CMakeLists.txt) configures and builds `noctilio`, `weaver`,
+`pica` and `catalog` in their own CMake roots, then runs each engine's own CTest suite.
+`luscinia` is deliberately excluded because it has no build to prove. `--no-tests=error`
+fails a suite that ran nothing, and a stale engine list fails configuration.
+
+## Repository map
+
+- `noctilio/` — decoder, mixer, spectrogram and transport state machine, with
+  `noctilio/docs/ALBATROSS.md` and `DECODER_BACKENDS.md` for the design.
+- `weaver/` — queue, cursor, persistence and pica-backed loaders; its format is
+  frozen in `weaver/docs/FORMAT.md`.
+- `pica/` — catalog reader and deterministic packers under `pica/tools/`.
+- `catalog/` — schema, work rights and playlists; `catalog/docs/AUTHORITY.md`
+  names one authority per noun in the track/album/playlist model.
+- `luscinia/` — specification and architecture doc only; no build target.
+
+Each engine keeps its own CMake root, presets and build tree. A consumer pins an
+engine, not this repository's revision; those pins live in the consuming projects.
+
+## Authority and provenance
+
+Each engine owns its format: [pica/docs/CATALOG.md](pica/docs/CATALOG.md) is the single
+authority for the v2 wire and its master/seeding, art and audio-frame sections; weaver's
+format document owns the save image and refusal table. Migrated from `kin-engines` at
+commit `34a44cdd51ae10f39dd3c4fbb1e5a448641e6a25` (`34a44cdd`), exported from the
+committed tree. Consumer pins (leafOS, branchOS, website, kin-connect) are updated
+separately in those repositories.
+
+## Licence
+
+AGPL-3.0 for original code — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Vendored
+third-party components keep their own terms; in particular
+`noctilio/third_party/minimp3` is CC0 1.0 Universal.
