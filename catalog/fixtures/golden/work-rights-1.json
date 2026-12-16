@@ -1,0 +1,32 @@
+{
+  "schema": "kin-work-rights/1",
+  "work": {
+    "release_id": 1030,
+    "track_no": 1,
+    "isrc": "USAAA2600001",
+    "iswc": "T0123456789",
+    "title": {"canon": "Nuit blanche", "fold": "Nuit blanche"},
+    "writers": [
+      {
+        "legal_name": {"canon": "Ada Étoile", "fold": "Ada Etoile"},
+        "stage_name": {"canon": "Ada Étoile", "fold": "Ada Etoile"},
+        "pro": "BMI",
+        "ipi": "01080289460",
+        "percentage": 100,
+        "publisher": {"canon": "Spike Records", "fold": "Spike Records"},
+        "designee": {"canon": "Spike Records", "fold": "Spike Records"}
+      }
+    ],
+    "master_owner": {"canon": "Spike Records", "fold": "Spike Records"},
+    "producer_royalty": {
+      "kind": "POINTS",
+      "percentage": 3,
+      "payee": {"canon": "Ada Étoile", "fold": "Ada Etoile"}
+    },
+    "as_of": {"y": 2026, "m": 3, "d": 14},
+    "signature": {
+      "reference": "split-sheets/kin-release-1030-track-1.pdf",
+      "method": "SPLIT_SHEET"
+    }
+  }
+}

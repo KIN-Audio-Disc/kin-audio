@@ -1,0 +1,21 @@
+# Cross-target spectro golden — one fixed config, no host-specific knobs.
+# This file is parsed by tests/test_spectro_cross_golden.c.
+sample_rate=48000
+base_fft_size=256
+base_hop=1024
+num_levels=3
+window=hann
+db_floor=-100
+db_ceil=0
+max_tiles=256
+max_history_s=0
+# Pyramid facts derived by the engine (asserted, never trusted blindly):
+# level 2: fft=1024, hop=256, bins=513, bin_hz=46.875, tiles_y=5
+level=2
+tile_x=0
+bins=513
+tiles_y=5
+bin_hz=46.875
+dt_s=0.00533333333
+# Engine-owned ramp used to derive rgba.u8.bin from tiles.u8.bin:
+ramp=viridis

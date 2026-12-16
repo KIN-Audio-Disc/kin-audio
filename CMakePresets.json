@@ -1,0 +1,38 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "host-base",
+            "hidden": true,
+            "displayName": "Repository gate (every engine, each in its own root)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}"
+        },
+        {
+            "name": "host-debug",
+            "displayName": "Host Debug — configure + build every engine",
+            "inherits": "host-base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "KIN_GATE_PRESET": "host-debug"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "host-debug", "configurePreset": "host-debug" }
+    ],
+    "testPresets": [
+        {
+            "name": "host-tests",
+            "displayName": "Run every engine's own CTest suite",
+            "configurePreset": "host-debug",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "host-debug",
+            "inherits": "host-tests",
+            "displayName": "Run every engine's own CTest suite (host-debug alias)"
+        }
+    ]
+}

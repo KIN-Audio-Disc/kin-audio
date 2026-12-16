@@ -1,0 +1,16 @@
+{
+  "schema": "kin-playlist/1",
+  "playlist": {
+    "owner": "local:spike",
+    "key": "night-drive",
+    "name": {"canon": "Night Drive", "fold": "Night Drive"},
+    "revision": 4,
+    "pinned": true,
+    "created_at_tick": 100,
+    "updated_at_tick": 140,
+    "entries": [
+      {"release_id": 1030, "track_no": 2},
+      {"release_id": 1030, "track_no": 1}
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+kin-audio — notice
+
+Original code in this repository is licensed under the GNU Affero General
+Public License, version 3 (AGPL-3.0). See LICENSE for the full text.
+
+Third-party and vendored components keep their own licence terms; AGPL-3.0
+applies to the original KIN code only, not to these components.
+
+Notable third-party component:
+  * noctilio/third_party/minimp3 — minimp3 by lieff, CC0 1.0 Universal.
+    The unmodified upstream LICENSE is retained at
+    noctilio/third_party/minimp3/LICENSE.
+
+Other vendored or pinned dependencies inside the engines, if any, remain
+governed by the licence files and notices shipped alongside them.

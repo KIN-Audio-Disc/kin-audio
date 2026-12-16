@@ -1,0 +1,23 @@
+// CNoctilio — SwiftPM system-library module map for the real Noctilio C
+// tile engine. Declares a Clang module over the engine's PUBLIC headers so
+// CassettePlayer can `import CNoctilio` and call the tile API directly
+// (noctilio_spectro_init / _push / _copy_tile / _get_stats / ...).
+//
+// The headers are the engine's own, read-only copies at
+// noctilio/include/noctilio/*.h — NOT duplicated here. The path below is
+// relative to this module map (Sources/CNoctilio/ -> up 4 = the noctilio
+// repo root), so the module works wherever the repo lives.
+//
+// The static archive (libnoctilio.a) is NOT referenced from this map; the
+// package target links it via linkerSettings. Run build-c-engine.sh first —
+// without it the build fails loudly at the link step.
+module CNoctilio {
+    header "../../../../include/noctilio/noctilio_types.h"
+    header "../../../../include/noctilio/noctilio_dsp.h"
+    header "../../../../include/noctilio/noctilio_playback.h"
+    header "../../../../include/noctilio/noctilio_codec.h"
+    header "../../../../include/noctilio/noctilio.h"
+    header "../../../../include/noctilio/noctilio_tiles.h"
+    header "../../../../include/noctilio/noctilio_version.h"
+    export *
+}

@@ -1,0 +1,29 @@
+# gates.yml — the family-root gate for kin-audio.
+# One lane: the root host-debug preset configures and builds every family
+# engine, then each engine's own CTest suite runs through the root test preset.
+name: gates
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  root-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure all family engines
+        run: cmake --preset host-debug
+      - name: Build all family engines
+        run: cmake --build --preset host-debug
+      - name: Test all family engines
+        run: ctest --preset host-tests --output-on-failure --no-tests=error

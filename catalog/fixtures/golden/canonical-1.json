@@ -1,0 +1,146 @@
+{
+  "schema": "kin-release-song/1",
+  "release": {
+    "release_id": 1030,
+    "title": {"canon": "Nocturnes", "fold": "Nocturnes"},
+    "display_artist": {"canon": "Ada Étoile", "fold": "Ada Etoile"},
+    "label": {"canon": "Spike Records", "fold": "Spike Records"},
+    "released": {"y": 2026, "m": 3, "d": 14},
+    "cover": {
+      "sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+      "art": [
+        {
+          "kind": "MEDALLION",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "w": 176,
+          "h": 176,
+          "fmt": 1,
+          "bytes": 61952
+        },
+        {
+          "kind": "TILE",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "w": 52,
+          "h": 52,
+          "fmt": 1,
+          "bytes": 5408
+        }
+      ]
+    }
+  },
+  "songs": [
+    {
+      "release_id": 1030,
+      "track_no": 1,
+      "title": {"canon": "Nuit blanche", "fold": "Nuit blanche"},
+      "line": {"canon": "Ada Étoile", "fold": "Ada Etoile"},
+      "duration_s": 223,
+      "artists": [
+        {"name": {"canon": "Ada Étoile", "fold": "Ada Etoile"}, "order": 0}
+      ],
+      "credits": [
+        {
+          "role": "PRODUCER",
+          "name": {"canon": "Ada Étoile", "fold": "Ada Etoile"}
+        },
+        {
+          "role": "WRITER",
+          "name": {"canon": "Ada Étoile", "fold": "Ada Etoile"}
+        },
+        {
+          "role": "USER",
+          "role_name": {"canon": "featuring", "fold": "featuring"},
+          "name": {"canon": "M. Sable", "fold": "M. Sable"}
+        }
+      ],
+      "tags": ["ambient", "nuit"],
+      "identifiers": {
+        "isrc": "USAAA2600001",
+        "iswc": "T0123456789"
+      },
+      "audio": {
+        "codec": "MP3",
+        "channels": 2,
+        "sample_rate_hz": 44100,
+        "asset_id": 19088743,
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "key": "audio/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.mp3",
+        "bytes": 5587712
+      },
+      "provenance": {
+        "source_refs": [
+          {"system": "pica", "key": "pica:core:0:1"}
+        ],
+        "id3": [
+          {
+            "id": "TIT2",
+            "encoding": 3,
+            "language": "eng",
+            "description": "",
+            "flags": 0,
+            "value_base64": "TnVpdCBibGFuY2hl"
+          },
+          {
+            "id": "TXXX",
+            "encoding": 3,
+            "language": "eng",
+            "description": "source_ref",
+            "flags": 0,
+            "value_base64": "cGljYTpjb3JlOjA6MQ=="
+          },
+          {
+            "id": "COMM",
+            "encoding": 3,
+            "language": "eng",
+            "description": "cover note",
+            "flags": 0,
+            "value_base64": "Q09NTTplbmc6Y292ZXIgbm90ZQ=="
+          }
+        ]
+      },
+      "custom": [
+        {"name": "mood", "value": "nocturne"},
+        {"name": "source_note", "value": "fixture seed"}
+      ]
+    },
+    {
+      "release_id": 1030,
+      "track_no": 2,
+      "title": {"canon": "Silence", "fold": "Silence"},
+      "line": {"canon": "Ada Étoile", "fold": "Ada Etoile"},
+      "duration_s": 96,
+      "artists": [
+        {"name": {"canon": "Ada Étoile", "fold": "Ada Etoile"}, "order": 0}
+      ],
+      "credits": [
+        {
+          "role": "WRITER",
+          "name": {"canon": "Ada Étoile", "fold": "Ada Etoile"}
+        }
+      ],
+      "tags": ["ambient"],
+      "identifiers": {},
+      "audio": {
+        "codec": "NONE",
+        "channels": 0,
+        "sample_rate_hz": 0,
+        "asset_id": 0
+      },
+      "provenance": {
+        "source_refs": [
+          {"system": "pica", "key": "pica:core:0:2"}
+        ],
+        "id3": [
+          {
+            "id": "COMM",
+            "encoding": 3,
+            "language": "eng",
+            "description": "note",
+            "flags": 0,
+            "value_base64": "U2lsZW5jZQ=="
+          }
+        ]
+      }
+    }
+  ]
+}

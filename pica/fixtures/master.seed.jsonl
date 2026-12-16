@@ -1,0 +1,53 @@
+{"format": "pica-master-jsonl", "version": 1}
+{"row": {"id": 1, "name": "Miles Davis"}, "table": "artist"}
+{"row": {"id": 1, "iswc": "T1000000011", "title": "So What"}, "table": "work"}
+{"row": {"id": 2, "iswc": "T1000000012", "title": "Freddie Freeloader"}, "table": "work"}
+{"row": {"id": 3, "iswc": "T1000000013", "title": "Blue In Green"}, "table": "work"}
+{"row": {"id": 4, "iswc": "T1000000014", "title": "All Blues"}, "table": "work"}
+{"row": {"id": 5, "iswc": "T1000000015", "title": "Flamenco Sketches"}, "table": "work"}
+{"row": {"bytes": 99842400, "path": "fixture/USSM15900105.wav", "sha256": "94baeae621a1808345677acbf5db53fd15b46fe0387e2f79baebcfaf4cf437b1"}, "table": "asset"}
+{"row": {"bytes": 59446800, "path": "fixture/USSM15900103.wav", "sha256": "bce0ec1f4adb14431d38e7a825cde8c17fe1f49b7604692a7f340c880a12b675"}, "table": "asset"}
+{"row": {"bytes": 122245200, "path": "fixture/USSM15900104.wav", "sha256": "be5431e0239c79646d64dd5dfe05cce3cc4a5d7137e7afcb30f0df31ef328afa"}, "table": "asset"}
+{"row": {"bytes": 103370400, "path": "fixture/USSM15900102.wav", "sha256": "f27ab426dea3425c660f2abde945b335c296e3ddcbd6a0298750c96874424518"}, "table": "asset"}
+{"row": {"bytes": 99136800, "path": "fixture/USSM15900101.wav", "sha256": "f34f3013dec5eb869667e28750f9d9dcf4bc4d5c50ba1c0d0af63e934ad0fb11"}, "table": "asset"}
+{"row": {"name": "cool"}, "table": "tag"}
+{"row": {"name": "jazz"}, "table": "tag"}
+{"row": {"name": "modal"}, "table": "tag"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "f34f3013dec5eb869667e28750f9d9dcf4bc4d5c50ba1c0d0af63e934ad0fb11", "duration_s": 562, "id": 1, "isrc": "USSM15900101", "title": "So What", "work_id": 1}, "table": "recording"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "f27ab426dea3425c660f2abde945b335c296e3ddcbd6a0298750c96874424518", "duration_s": 586, "id": 2, "isrc": "USSM15900102", "title": "Freddie Freeloader", "work_id": 2}, "table": "recording"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "bce0ec1f4adb14431d38e7a825cde8c17fe1f49b7604692a7f340c880a12b675", "duration_s": 337, "id": 3, "isrc": "USSM15900103", "title": "Blue In Green", "work_id": 3}, "table": "recording"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "be5431e0239c79646d64dd5dfe05cce3cc4a5d7137e7afcb30f0df31ef328afa", "duration_s": 693, "id": 4, "isrc": "USSM15900104", "title": "All Blues", "work_id": 4}, "table": "recording"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "94baeae621a1808345677acbf5db53fd15b46fe0387e2f79baebcfaf4cf437b1", "duration_s": 566, "id": 5, "isrc": "USSM15900105", "title": "Flamenco Sketches", "work_id": 5}, "table": "recording"}
+{"row": {"share": 100, "work_id": 1, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 2, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 3, "writer": "Bill Evans"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 3, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 4, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 5, "writer": "Bill Evans"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 5, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"name": "Teo Macero", "recording_id": 1, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Teo Macero", "recording_id": 2, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Teo Macero", "recording_id": 3, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Teo Macero", "recording_id": 4, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Teo Macero", "recording_id": 5, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"d": 17, "discogs_release_id": 1854540, "id": 1, "label": "Columbia", "m": 8, "title": "Kind Of Blue", "upc": "074640975717", "y": 1959}, "table": "release"}
+{"row": {"id": 1, "recording_id": 1, "release_id": 1, "track_no": 1}, "table": "release_track"}
+{"row": {"id": 2, "recording_id": 2, "release_id": 1, "track_no": 2}, "table": "release_track"}
+{"row": {"id": 3, "recording_id": 3, "release_id": 1, "track_no": 3}, "table": "release_track"}
+{"row": {"id": 4, "recording_id": 4, "release_id": 1, "track_no": 4}, "table": "release_track"}
+{"row": {"id": 5, "recording_id": 5, "release_id": 1, "track_no": 5}, "table": "release_track"}
+{"row": {"recording_id": 1, "tag": "cool"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "modal"}, "table": "recording_tag"}
+{"row": {"recording_id": 2, "tag": "cool"}, "table": "recording_tag"}
+{"row": {"recording_id": 2, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 2, "tag": "modal"}, "table": "recording_tag"}
+{"row": {"recording_id": 3, "tag": "cool"}, "table": "recording_tag"}
+{"row": {"recording_id": 3, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 3, "tag": "modal"}, "table": "recording_tag"}
+{"row": {"recording_id": 4, "tag": "cool"}, "table": "recording_tag"}
+{"row": {"recording_id": 4, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 4, "tag": "modal"}, "table": "recording_tag"}
+{"row": {"recording_id": 5, "tag": "cool"}, "table": "recording_tag"}
+{"row": {"recording_id": 5, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 5, "tag": "modal"}, "table": "recording_tag"}

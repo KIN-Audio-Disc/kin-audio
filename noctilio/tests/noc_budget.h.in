@@ -1,0 +1,22 @@
+/**
+ * @file noc_budget.h.in
+ * @brief Generated header: the authoritative RAM budget, for the C tests.
+ *
+ * configure_file()d from tests/CMakeLists.txt with the value of
+ * NOC_RAM_BUDGET_BYTES in tests/noc_budget.cmake — the single definition.
+ * Do not write a budget literal into a test file; if you need the number,
+ * include "noc_budget.h".
+ *
+ * The budget is the SUM of the two halves: static RAM (data + bss of the
+ * device objects) + the configured buffers (the seven parts measured by
+ * noctilio_spectro_footprint). See tests/noc_budget.cmake for the measured
+ * split and for why .text is not charged to SRAM.
+ */
+
+#ifndef NOCTILIO_TEST_NOC_BUDGET_H
+#define NOCTILIO_TEST_NOC_BUDGET_H
+
+/* 256 KiB — from tests/noc_budget.cmake, do not restate. */
+#define NOC_RAM_BUDGET_BYTES (@NOC_RAM_BUDGET_BYTES@u)
+
+#endif /* NOCTILIO_TEST_NOC_BUDGET_H */

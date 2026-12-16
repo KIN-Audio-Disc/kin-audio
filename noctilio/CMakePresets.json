@@ -1,0 +1,126 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "host-base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "host-debug",
+            "displayName": "Host Debug (scalar)",
+            "inherits": "host-base",
+            "cacheVariables": {
+                "NOCTILIO_SIMD": "scalar",
+                "NOCTILIO_ENABLE_ASAN": "ON"
+            }
+        },
+        {
+            "name": "host-release",
+            "displayName": "Host Release (scalar)",
+            "inherits": "host-base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "NOCTILIO_SIMD": "scalar"
+            }
+        },
+        {
+            "name": "host-sse",
+            "displayName": "Host Debug (SSE4.1)",
+            "inherits": "host-base",
+            "cacheVariables": {
+                "NOCTILIO_SIMD": "sse",
+                "NOCTILIO_ENABLE_ASAN": "ON"
+            }
+        },
+        {
+            "name": "host-neon",
+            "displayName": "Host Debug (NEON)",
+            "inherits": "host-base",
+            "cacheVariables": {
+                "NOCTILIO_SIMD": "neon",
+                "NOCTILIO_ENABLE_ASAN": "ON"
+            }
+        },
+        {
+            "name": "host-tools",
+            "displayName": "Host Debug (scalar + tools: bench gate)",
+            "inherits": "host-debug",
+            "cacheVariables": {
+                "NOCTILIO_BUILD_TOOLS": "ON"
+            }
+        },
+        {
+            "name": "device",
+            "displayName": "Device profile (scalar, 190 KiB budget gate + bench)",
+            "inherits": "host-debug",
+            "cacheVariables": {
+                "NOCTILIO_BUILD_TOOLS": "ON"
+            }
+        },
+        {
+            "name": "arm-debug",
+            "displayName": "ARM Cortex-M55 Debug (MVE)",
+            "inherits": "host-base",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi-gcc.cmake",
+            "cacheVariables": {
+                "NOCTILIO_SIMD": "mve",
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "arm-release",
+            "displayName": "ARM Cortex-M55 Release (MVE)",
+            "inherits": "host-base",
+            "toolchainFile": "${sourceDir}/cmake/toolchains/arm-none-eabi-gcc.cmake",
+            "cacheVariables": {
+                "NOCTILIO_SIMD": "mve",
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "host-debug",  "configurePreset": "host-debug" },
+        { "name": "host-release", "configurePreset": "host-release" },
+        { "name": "host-sse",    "configurePreset": "host-sse" },
+        { "name": "host-neon",   "configurePreset": "host-neon" },
+        { "name": "host-tools",  "configurePreset": "host-tools" },
+    { "name": "device",      "configurePreset": "device" },
+        { "name": "arm-debug",   "configurePreset": "arm-debug" },
+        { "name": "arm-release", "configurePreset": "arm-release" },
+        { "name": "wasm",        "configurePreset": "host-debug", "targets": ["noctilio-wasm"] }
+    ],
+    "testPresets": [
+        {
+            "name": "host-tests",
+            "configurePreset": "host-debug",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "host-tests-sse",
+            "configurePreset": "host-sse",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "host-tests-neon",
+            "configurePreset": "host-neon",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "host-tests-tools",
+            "configurePreset": "host-tools",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "device-tests",
+            "configurePreset": "device",
+            "output": { "outputOnFailure": true }
+        }
+    ]
+}

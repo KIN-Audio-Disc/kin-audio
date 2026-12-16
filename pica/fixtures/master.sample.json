@@ -1,0 +1,73 @@
+{
+  "format_version": 2,
+  "vocabulary": ["rock", "pop", "ambient", "techno", "ballad", "instrumental", "live", "demo"],
+  "roles": ["PRODUCER", "WRITER"],
+  "releases": [
+    { "id": 1, "title": "Night Signals" },
+    { "id": 2, "title": "Paper Orbits" }
+  ],
+  "tracks": [
+    {
+      "id": 1,
+      "title": "Night Signals",
+      "line": "Mara Voss",
+      "track_no": 1,
+      "duration_s": 214,
+      "album_id": 1,
+      "artist_id": 11,
+      "art": 101,
+      "audio": 201,
+      "artists": ["Mara Voss", "Jonas Feld"],
+      "credits": [
+        { "role": "PRODUCER", "name": "Jonas Feld" },
+        { "role": "WRITER", "name": "Mara Voss" }
+      ],
+      "label": "Spike Records",
+      "released": { "y": 2025, "m": 3, "d": 14 },
+      "isrc": "CHSKR2500001",
+      "iswc": "T1234567890",
+      "tags": ["rock", "live"],
+      "custom": { "mood-note": "first take" }
+    },
+    {
+      "id": 2,
+      "title": "Café Lumière",
+      "line": "Mara Voss",
+      "track_no": 2,
+      "duration_s": 186,
+      "album_id": 1,
+      "artist_id": 11,
+      "art": 101,
+      "audio": 202,
+      "artists": ["Mara Voss"],
+      "credits": [
+        { "role": "WRITER", "name": "Mara Voss" }
+      ],
+      "label": "Spike Records",
+      "released": { "y": 2025, "m": 3, "d": 14 },
+      "isrc": "CHSKR2500002",
+      "tags": ["pop", "ballad"]
+    },
+    {
+      "id": 3,
+      "title": "Papiermond",
+      "line": "Jonas Feld",
+      "track_no": 1,
+      "duration_s": 243,
+      "album_id": 2,
+      "artist_id": 12,
+      "art": 102,
+      "audio": 203,
+      "artists": ["Jonas Feld", "Mara Voss", "Aline Roth"],
+      "credits": [
+        { "role": "PRODUCER", "name": "Aline Roth" },
+        { "role": "WRITER", "name": "Jonas Feld" }
+      ],
+      "label": "Spike Records",
+      "released": { "y": 2026, "m": 1, "d": 9 },
+      "isrc": "CHSKR2600001",
+      "iswc": "T9876543210",
+      "tags": ["ambient", "instrumental"]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "contract": "pica-cover-ingest/1",
+  "fixtures": {
+    "alpha.png": {
+      "bytes": 13482,
+      "expected_refusal": "COVER_ALPHA_FORBIDDEN",
+      "sha256": "989a3eb6c975ea27f3a7d69f4a5144b9c775d89e52d5a3bcc3dde33b26d066fe"
+    },
+    "animated.webp": {
+      "bytes": 1724,
+      "expected_refusal": "COVER_ANIMATED_FORBIDDEN",
+      "sha256": "fa8e66b18e39254abdc4d76704e26b32c055a5f50842b0a630b528da9ec8904b"
+    },
+    "exif-oriented.jpg": {
+      "bytes": 107050,
+      "expected_refusal": "COVER_EXIF_ORIENTATION_FORBIDDEN",
+      "sha256": "9693b0bc25698939dbad89d6b97988a55984e371210df73a87833e674cc12d54"
+    },
+    "huge-dimensions.png": {
+      "bytes": 33,
+      "expected_refusal": "COVER_DIMENSION_LIMIT",
+      "sha256": "62d7cea73551fd05de2ca18bd1c37c1c54f814273e3342603cb260e394f0f9a6"
+    },
+    "pixel-budget.png": {
+      "bytes": 20671,
+      "expected_refusal": "COVER_PIXEL_BUDGET",
+      "sha256": "b6c5bdf9715b170a5ab4ee707367415e10cd6ad98f4d91b3fa5f3fa0a1cbac0e"
+    },
+    "polyglot-png-as-jpg.jpg": {
+      "bytes": 12438,
+      "expected_refusal": "COVER_FORMAT_MISMATCH",
+      "sha256": "8a48964cb74d1fe631f26859faa835628dede60aa85a7a0177563093c18361b5"
+    },
+    "truncated.jpg": {
+      "bytes": 48,
+      "expected_refusal": "COVER_TRUNCATED",
+      "sha256": "06f4553fdb61816f51e4d20f1ed66563c5ff08a18e29019a322d5337395d7f37"
+    },
+    "valid-sample.jpg": {
+      "bytes": 107014,
+      "expected_refusal": "ACCEPT",
+      "sha256": "c5fd25a56638d77692cfe705996a6f45271f8c77801c1260e2d2533e3f3171f9"
+    },
+    "valid-sample.png": {
+      "bytes": 12438,
+      "expected_refusal": "ACCEPT",
+      "sha256": "8a48964cb74d1fe631f26859faa835628dede60aa85a7a0177563093c18361b5"
+    },
+    "valid-sample.webp": {
+      "bytes": 79840,
+      "expected_refusal": "ACCEPT",
+      "sha256": "fe20e0010b381b205c8a7400842c87d13850a64c0c5f1cc87f7bd9adf62e6050"
+    }
+  },
+  "generation": "gen_cover_ingest_fixtures.py (deterministic, no RNG)",
+  "goldens": {
+    "valid-sample-jpg.rgb222-52.bin": {
+      "bytes": 2704,
+      "sha256": "eadce4c26c43b305f109abd51f4b2986bde05253d012191e205d14dff94adb19"
+    },
+    "valid-sample-jpg.rgb444-104.bin": {
+      "bytes": 21632,
+      "sha256": "ed5d57c25c9f05edacb04d69b4691d2f8115ac526b830435d06003804c448edc"
+    },
+    "valid-sample-jpg.rgb444-176.bin": {
+      "bytes": 61952,
+      "sha256": "2c9322ab67fb7cc18cca7aeb63dec93f6d70249711bb41f9760ee93098049656"
+    },
+    "valid-sample-png.rgb222-52.bin": {
+      "bytes": 2704,
+      "sha256": "3450f75b07de0b3a50f89e0cb46aa8eb4f0f7b0da5e5bac67eb7624931ccf908"
+    },
+    "valid-sample-png.rgb444-104.bin": {
+      "bytes": 21632,
+      "sha256": "f88331dcb2d3a9f394bad7ea1b967d52d782480cc38d2c004963c826405fe676"
+    },
+    "valid-sample-png.rgb444-176.bin": {
+      "bytes": 61952,
+      "sha256": "efaa2b9b544da05169c68705bd69d527880db1ffea8e5cc0dd0b6abd074ae6c3"
+    },
+    "valid-sample-webp.rgb222-52.bin": {
+      "bytes": 2704,
+      "sha256": "3026984ea784980265dea10d6f2b1a5158c8dd74e9124b30e525062351318340"
+    },
+    "valid-sample-webp.rgb444-104.bin": {
+      "bytes": 21632,
+      "sha256": "e40f48c90288efeca70eb7bd987a9ed636ac7f81d50aa82fa8909206d9060238"
+    },
+    "valid-sample-webp.rgb444-176.bin": {
+      "bytes": 61952,
+      "sha256": "d69cdf425432e43b712e90584c57935a1554838575b6360d9973cf347ecf930f"
+    }
+  },
+  "pillow_oracle": "Pillow==13.0.0",
+  "rule": "crop largest centred square; floor-divided integer box to 2*edge with round-half-up means; RGB444 nibble (v*15+127)//255; panel level (3n+7)//15"
+}

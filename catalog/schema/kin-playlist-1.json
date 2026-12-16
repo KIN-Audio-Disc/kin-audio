@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kin-playlist/1",
+  "title": "kin-playlist/1 — owner-scoped ordered pair playlist",
+  "description": "A playlist is its owner-scoped key plus a revision. Entries are ordered (release_id, track_no) pairs, never host ids or record ordinals.",
+  "type": "object",
+  "required": ["schema", "playlist"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "kin-playlist/1"
+    },
+    "playlist": {
+      "type": "object",
+      "required": ["owner", "key", "name", "revision", "entries"],
+      "additionalProperties": false,
+      "properties": {
+        "owner": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^[ -~]+$"},
+        "key": {"type": "string", "minLength": 1, "maxLength": 240, "pattern": "^[ -~]+$"},
+        "name": {
+          "type": "object",
+          "required": ["canon", "fold"],
+          "additionalProperties": false,
+          "properties": {
+            "canon": {"type": "string", "minLength": 1},
+            "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+          }
+        },
+        "revision": {"type": "integer", "minimum": 1},
+        "pinned": {"type": "boolean"},
+        "created_at_tick": {"type": "integer", "minimum": 0},
+        "updated_at_tick": {"type": "integer", "minimum": 0},
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["release_id", "track_no"],
+            "additionalProperties": false,
+            "properties": {
+              "release_id": {"type": "integer", "minimum": 1},
+              "track_no": {"type": "integer", "minimum": 1}
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

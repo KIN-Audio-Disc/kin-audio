@@ -1,0 +1,166 @@
+{"format": "pica-master-jsonl", "version": 1}
+{"row": {"id": 1, "name": "John Coltrane"}, "table": "artist"}
+{"row": {"id": 3, "name": "Miles Davis"}, "table": "artist"}
+{"row": {"id": 5, "name": "Portishead"}, "table": "artist"}
+{"row": {"id": 8, "name": "Stevie Wonder"}, "table": "artist"}
+{"row": {"id": 9, "name": "The Clash"}, "table": "artist"}
+{"row": {"id": 11, "name": "Radiohead"}, "table": "artist"}
+{"row": {"id": 13, "name": "Talking Heads"}, "table": "artist"}
+{"row": {"id": 14, "name": "Fleetwood Mac"}, "table": "artist"}
+{"row": {"id": 15, "name": "A Tribe Called Quest"}, "table": "artist"}
+{"row": {"id": 22, "name": "Björk"}, "table": "artist"}
+{"row": {"id": 1, "iswc": null, "title": "Part I - Acknowledgement"}, "table": "work"}
+{"row": {"id": 25, "iswc": null, "title": "Miles Runs The Voodoo Down"}, "table": "work"}
+{"row": {"id": 45, "iswc": null, "title": "It Could Be Sweet"}, "table": "work"}
+{"row": {"id": 76, "iswc": null, "title": "Don't You Worry 'Bout A Thing"}, "table": "work"}
+{"row": {"id": 87, "iswc": null, "title": "Rudie Can't Fail"}, "table": "work"}
+{"row": {"id": 113, "iswc": null, "title": "Paranoid Android"}, "table": "work"}
+{"row": {"id": 137, "iswc": null, "title": "Born Under Punches (The Heat Goes On)"}, "table": "work"}
+{"row": {"id": 147, "iswc": null, "title": "Never Going Back Again"}, "table": "work"}
+{"row": {"id": 187, "iswc": null, "title": "Jazz (We've Got)"}, "table": "work"}
+{"row": {"id": 193, "iswc": null, "title": "It's Not Up To You"}, "table": "work"}
+{"row": {"bytes": 104490, "path": "fixtures/cover/the-low-end-theory.jpg", "sha256": "07946cbdf1eb6f9e6d0e2b2617c4ca902136e72998a6e1058d11e90061bf20ad"}, "table": "asset"}
+{"row": {"bytes": 5584814, "path": "fixtures/audio/mp3/2a7500a0cb95bed4a45604662e5c45e483195703cea9856ce68bde8834d3dbc8.mp3", "sha256": "2a7500a0cb95bed4a45604662e5c45e483195703cea9856ce68bde8834d3dbc8"}, "table": "asset"}
+{"row": {"bytes": 103051, "path": "fixtures/cover/remain-in-light.jpg", "sha256": "45a935a68cb8f00f701036199c0a683dd988af52b4b6b5d0ca9e4df542510d16"}, "table": "asset"}
+{"row": {"bytes": 4115688, "path": "fixtures/audio/mp3/4b0be4e1cfd195d5d1814d815b49f085043bcb853e97d373a1edf0eb8aaf8935.mp3", "sha256": "4b0be4e1cfd195d5d1814d815b49f085043bcb853e97d373a1edf0eb8aaf8935"}, "table": "asset"}
+{"row": {"bytes": 140687, "path": "fixtures/cover/innervisions.jpg", "sha256": "566be8bf678d5a3eeae7dc2d7e210a1bed22278a316f86eb9a5bd2e8ad09505b"}, "table": "asset"}
+{"row": {"bytes": 4864253, "path": "fixtures/audio/mp3/569d7d14cae19d3aecf5776cdb02167e44a1c38bf85b41b01e8a64d1f5a55dc3.mp3", "sha256": "569d7d14cae19d3aecf5776cdb02167e44a1c38bf85b41b01e8a64d1f5a55dc3"}, "table": "asset"}
+{"row": {"bytes": 4946272, "path": "fixtures/audio/mp3/5900eee7e227883fb72abb3747bd1a58c5c2fa9aaf9837cd5c64eb926e3c6171.mp3", "sha256": "5900eee7e227883fb72abb3747bd1a58c5c2fa9aaf9837cd5c64eb926e3c6171"}, "table": "asset"}
+{"row": {"bytes": 81380, "path": "fixtures/cover/a-love-supreme.jpg", "sha256": "5add1800efe46374edc3cc7593a0a074d04196e5c797e8dd4e111bfa0528bfc9"}, "table": "asset"}
+{"row": {"bytes": 104936, "path": "fixtures/cover/ok-computer.jpg", "sha256": "5ddc563b2f8d64c1c2d9010b5b639c3989327ebfe6daa2bdfa0c5f31af0505be"}, "table": "asset"}
+{"row": {"bytes": 49854, "path": "fixtures/cover/dummy.jpg", "sha256": "63ae1b05ed1598dedf5facda33c0399f13de1ea72c1b6485ed45d0d4ed809020"}, "table": "asset"}
+{"row": {"bytes": 55503, "path": "fixtures/cover/rumours.jpg", "sha256": "7e68677609f38daf29369ea731d3e5ced408829721b751b43056f362945ce667"}, "table": "asset"}
+{"row": {"bytes": 13461255, "path": "fixtures/audio/mp3/83c730427c604769178f341a9a6ae3d00956d52d46e908769c5a7a3e661f8391.mp3", "sha256": "83c730427c604769178f341a9a6ae3d00956d52d46e908769c5a7a3e661f8391"}, "table": "asset"}
+{"row": {"bytes": 2109902, "path": "fixtures/audio/mp3/b2e7330a1d44c60b8192af1b584675b0e734e798670b35f9e765ee30cb7115ba.mp3", "sha256": "b2e7330a1d44c60b8192af1b584675b0e734e798670b35f9e765ee30cb7115ba"}, "table": "asset"}
+{"row": {"bytes": 7407116, "path": "fixtures/audio/mp3/b4cb8d142a11cd0530d97de0102f9ea485bad0ee40200076b50d982e1456ee94.mp3", "sha256": "b4cb8d142a11cd0530d97de0102f9ea485bad0ee40200076b50d982e1456ee94"}, "table": "asset"}
+{"row": {"bytes": 149525, "path": "fixtures/cover/vespertine.jpg", "sha256": "beec76f1ff4feb338350fbbceee6d4bfb6119217d5226b95f8083c6b80c0dd60"}, "table": "asset"}
+{"row": {"bytes": 4558724, "path": "fixtures/audio/mp3/c30010a162356292b66a7d3e52815d2fa883d5da565ab99986c15a044e5eeab9.mp3", "sha256": "c30010a162356292b66a7d3e52815d2fa883d5da565ab99986c15a044e5eeab9"}, "table": "asset"}
+{"row": {"bytes": 6282388, "path": "fixtures/audio/mp3/c9fde6c404232bcc2eb6d9db1172a88a4611dbe5c75683c7f2b227db9988d927.mp3", "sha256": "c9fde6c404232bcc2eb6d9db1172a88a4611dbe5c75683c7f2b227db9988d927"}, "table": "asset"}
+{"row": {"bytes": 143727, "path": "fixtures/cover/london-calling.jpg", "sha256": "dd2997815357c03e3874e6096c0908f4491fa6116fd9f977230c03a0bd547520"}, "table": "asset"}
+{"row": {"bytes": 127655, "path": "fixtures/cover/bitches-brew.jpg", "sha256": "ee9be6a17da6fe6e98d23336a63fdab48cb060eeda3eca1476c098b7d98344af"}, "table": "asset"}
+{"row": {"bytes": 3353330, "path": "fixtures/audio/mp3/f4adc0942f9dd65360518a74d764e78d9a6cec8ef83118b32de3b0a2f3962dd6.mp3", "sha256": "f4adc0942f9dd65360518a74d764e78d9a6cec8ef83118b32de3b0a2f3962dd6"}, "table": "asset"}
+{"row": {"name": "abstract"}, "table": "tag"}
+{"row": {"name": "alternative rock"}, "table": "tag"}
+{"row": {"name": "aor"}, "table": "tag"}
+{"row": {"name": "art rock"}, "table": "tag"}
+{"row": {"name": "boom bap"}, "table": "tag"}
+{"row": {"name": "conscious"}, "table": "tag"}
+{"row": {"name": "electronic"}, "table": "tag"}
+{"row": {"name": "free jazz"}, "table": "tag"}
+{"row": {"name": "funk / soul"}, "table": "tag"}
+{"row": {"name": "fusion"}, "table": "tag"}
+{"row": {"name": "hard bop"}, "table": "tag"}
+{"row": {"name": "hip hop"}, "table": "tag"}
+{"row": {"name": "jazz"}, "table": "tag"}
+{"row": {"name": "jazzy hip-hop"}, "table": "tag"}
+{"row": {"name": "modal"}, "table": "tag"}
+{"row": {"name": "new wave"}, "table": "tag"}
+{"row": {"name": "pop rock"}, "table": "tag"}
+{"row": {"name": "punk"}, "table": "tag"}
+{"row": {"name": "rock"}, "table": "tag"}
+{"row": {"name": "soft rock"}, "table": "tag"}
+{"row": {"name": "soul"}, "table": "tag"}
+{"row": {"name": "spiritual jazz"}, "table": "tag"}
+{"row": {"name": "trip hop"}, "table": "tag"}
+{"row": {"artist_id": 1, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "b4cb8d142a11cd0530d97de0102f9ea485bad0ee40200076b50d982e1456ee94", "duration_s": 463, "id": 1, "isrc": null, "title": "Part I - Acknowledgement", "work_id": 1}, "table": "recording"}
+{"row": {"artist_id": 3, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "83c730427c604769178f341a9a6ae3d00956d52d46e908769c5a7a3e661f8391", "duration_s": 841, "id": 25, "isrc": null, "title": "Miles Runs The Voodoo Down", "work_id": 25}, "table": "recording"}
+{"row": {"artist_id": 5, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "4b0be4e1cfd195d5d1814d815b49f085043bcb853e97d373a1edf0eb8aaf8935", "duration_s": 257, "id": 45, "isrc": null, "title": "It Could Be Sweet", "work_id": 45}, "table": "recording"}
+{"row": {"artist_id": 8, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "c30010a162356292b66a7d3e52815d2fa883d5da565ab99986c15a044e5eeab9", "duration_s": 285, "id": 77, "isrc": null, "title": "Don't You Worry 'Bout A Thing", "work_id": 76}, "table": "recording"}
+{"row": {"artist_id": 9, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "f4adc0942f9dd65360518a74d764e78d9a6cec8ef83118b32de3b0a2f3962dd6", "duration_s": 210, "id": 88, "isrc": null, "title": "Rudie Can't Fail", "work_id": 87}, "table": "recording"}
+{"row": {"artist_id": 11, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "c9fde6c404232bcc2eb6d9db1172a88a4611dbe5c75683c7f2b227db9988d927", "duration_s": 393, "id": 115, "isrc": null, "title": "Paranoid Android", "work_id": 113}, "table": "recording"}
+{"row": {"artist_id": 13, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "2a7500a0cb95bed4a45604662e5c45e483195703cea9856ce68bde8834d3dbc8", "duration_s": 349, "id": 139, "isrc": null, "title": "Born Under Punches (The Heat Goes On)", "work_id": 137}, "table": "recording"}
+{"row": {"artist_id": 14, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "b2e7330a1d44c60b8192af1b584675b0e734e798670b35f9e765ee30cb7115ba", "duration_s": 132, "id": 149, "isrc": null, "title": "Never Going Back Again", "work_id": 147}, "table": "recording"}
+{"row": {"artist_id": 15, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "569d7d14cae19d3aecf5776cdb02167e44a1c38bf85b41b01e8a64d1f5a55dc3", "duration_s": 304, "id": 189, "isrc": null, "title": "Jazz (We've Got)", "work_id": 187}, "table": "recording"}
+{"row": {"artist_id": 22, "audio_channels": 2, "audio_codec": "MP3", "audio_sample_rate": 44100, "audio_sha256": "5900eee7e227883fb72abb3747bd1a58c5c2fa9aaf9837cd5c64eb926e3c6171", "duration_s": 309, "id": 195, "isrc": null, "title": "It's Not Up To You", "work_id": 193}, "table": "recording"}
+{"row": {"share": 100, "work_id": 1, "writer": "John Coltrane"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 25, "writer": "Miles Davis"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 45, "writer": "Beth Gibbons"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 45, "writer": "Geoff Barrow"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 76, "writer": "Stevie Wonder"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 87, "writer": "Joe Strummer"}, "table": "work_right"}
+{"row": {"share": 50, "work_id": 87, "writer": "Mick Jones"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 113, "writer": "Radiohead"}, "table": "work_right"}
+{"row": {"share": 34, "work_id": 137, "writer": "Brian Eno"}, "table": "work_right"}
+{"row": {"share": 33, "work_id": 137, "writer": "David Byrne"}, "table": "work_right"}
+{"row": {"share": 33, "work_id": 137, "writer": "Talking Heads"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 147, "writer": "Lindsey Buckingham"}, "table": "work_right"}
+{"row": {"share": 34, "work_id": 187, "writer": "Ali Shaheed Muhammad"}, "table": "work_right"}
+{"row": {"share": 33, "work_id": 187, "writer": "Jonathan Davis (2)"}, "table": "work_right"}
+{"row": {"share": 33, "work_id": 187, "writer": "Malik Taylor"}, "table": "work_right"}
+{"row": {"share": 100, "work_id": 193, "writer": "Björk"}, "table": "work_right"}
+{"row": {"name": "Bob Thiele", "recording_id": 1, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Teo Macero", "recording_id": 25, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Adrian Utley", "recording_id": 45, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Portishead", "recording_id": 45, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Malcolm Cecil", "recording_id": 77, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Robert Margouleff", "recording_id": 77, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Stevie Wonder", "recording_id": 77, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Guy Stevens", "recording_id": 88, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Nigel Godrich", "recording_id": 115, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Radiohead", "recording_id": 115, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Brian Eno", "recording_id": 139, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Fleetwood Mac", "recording_id": 149, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Ken Caillat", "recording_id": 149, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Richard Dashut", "recording_id": 149, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "A Tribe Called Quest", "recording_id": 189, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"name": "Björk", "recording_id": 195, "role": "PRODUCER"}, "table": "recording_credit"}
+{"row": {"d": 0, "discogs_release_id": 857505, "id": 1, "label": "Impulse!", "m": 1, "title": "A Love Supreme", "upc": null, "y": 1965}, "table": "release"}
+{"row": {"d": 30, "discogs_release_id": 37006, "id": 3, "label": "Columbia", "m": 3, "title": "Bitches Brew", "upc": null, "y": 1970}, "table": "release"}
+{"row": {"d": null, "discogs_release_id": 581216, "id": 6, "label": "Go! Beat", "m": null, "title": "Dummy", "upc": "042282855329", "y": 1994}, "table": "release"}
+{"row": {"d": null, "discogs_release_id": 223419, "id": 9, "label": "Tamla", "m": null, "title": "Innervisions", "upc": null, "y": 1973}, "table": "release"}
+{"row": {"d": 14, "discogs_release_id": 470912, "id": 11, "label": "CBS", "m": 12, "title": "London Calling", "upc": null, "y": 1979}, "table": "release"}
+{"row": {"d": 16, "discogs_release_id": 83182, "id": 13, "label": "Parlophone", "m": 6, "title": "OK Computer", "upc": "724385522925", "y": 1997}, "table": "release"}
+{"row": {"d": 0, "discogs_release_id": 116491, "id": 15, "label": "Sire", "m": 10, "title": "Remain In Light", "upc": null, "y": 1980}, "table": "release"}
+{"row": {"d": null, "discogs_release_id": 526351, "id": 16, "label": "Warner Bros. Records", "m": null, "title": "Rumours", "upc": null, "y": 1977}, "table": "release"}
+{"row": {"d": 24, "discogs_release_id": 87291, "id": 18, "label": "Jive", "m": 9, "title": "The Low End Theory", "upc": "012414141828", "y": 1991}, "table": "release"}
+{"row": {"d": null, "discogs_release_id": 903450, "id": 19, "label": "Polydor", "m": null, "title": "Vespertine", "upc": "731458900122", "y": 2001}, "table": "release"}
+{"row": {"id": 1, "recording_id": 1, "release_id": 1, "track_no": 1}, "table": "release_track"}
+{"row": {"id": 25, "recording_id": 25, "release_id": 3, "track_no": 5}, "table": "release_track"}
+{"row": {"id": 45, "recording_id": 45, "release_id": 6, "track_no": 4}, "table": "release_track"}
+{"row": {"id": 77, "recording_id": 77, "release_id": 9, "track_no": 8}, "table": "release_track"}
+{"row": {"id": 88, "recording_id": 88, "release_id": 11, "track_no": 5}, "table": "release_track"}
+{"row": {"id": 115, "recording_id": 115, "release_id": 13, "track_no": 2}, "table": "release_track"}
+{"row": {"id": 139, "recording_id": 139, "release_id": 15, "track_no": 1}, "table": "release_track"}
+{"row": {"id": 149, "recording_id": 149, "release_id": 16, "track_no": 3}, "table": "release_track"}
+{"row": {"id": 189, "recording_id": 189, "release_id": 18, "track_no": 11}, "table": "release_track"}
+{"row": {"id": 195, "recording_id": 195, "release_id": 19, "track_no": 3}, "table": "release_track"}
+{"row": {"cover_sha256": "5add1800efe46374edc3cc7593a0a074d04196e5c797e8dd4e111bfa0528bfc9", "release_id": 1}, "table": "release_cover"}
+{"row": {"cover_sha256": "ee9be6a17da6fe6e98d23336a63fdab48cb060eeda3eca1476c098b7d98344af", "release_id": 3}, "table": "release_cover"}
+{"row": {"cover_sha256": "63ae1b05ed1598dedf5facda33c0399f13de1ea72c1b6485ed45d0d4ed809020", "release_id": 6}, "table": "release_cover"}
+{"row": {"cover_sha256": "566be8bf678d5a3eeae7dc2d7e210a1bed22278a316f86eb9a5bd2e8ad09505b", "release_id": 9}, "table": "release_cover"}
+{"row": {"cover_sha256": "dd2997815357c03e3874e6096c0908f4491fa6116fd9f977230c03a0bd547520", "release_id": 11}, "table": "release_cover"}
+{"row": {"cover_sha256": "5ddc563b2f8d64c1c2d9010b5b639c3989327ebfe6daa2bdfa0c5f31af0505be", "release_id": 13}, "table": "release_cover"}
+{"row": {"cover_sha256": "45a935a68cb8f00f701036199c0a683dd988af52b4b6b5d0ca9e4df542510d16", "release_id": 15}, "table": "release_cover"}
+{"row": {"cover_sha256": "7e68677609f38daf29369ea731d3e5ced408829721b751b43056f362945ce667", "release_id": 16}, "table": "release_cover"}
+{"row": {"cover_sha256": "07946cbdf1eb6f9e6d0e2b2617c4ca902136e72998a6e1058d11e90061bf20ad", "release_id": 18}, "table": "release_cover"}
+{"row": {"cover_sha256": "beec76f1ff4feb338350fbbceee6d4bfb6119217d5226b95f8083c6b80c0dd60", "release_id": 19}, "table": "release_cover"}
+{"row": {"recording_id": 1, "tag": "free jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "hard bop"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "modal"}, "table": "recording_tag"}
+{"row": {"recording_id": 1, "tag": "spiritual jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 25, "tag": "fusion"}, "table": "recording_tag"}
+{"row": {"recording_id": 25, "tag": "jazz"}, "table": "recording_tag"}
+{"row": {"recording_id": 45, "tag": "electronic"}, "table": "recording_tag"}
+{"row": {"recording_id": 45, "tag": "trip hop"}, "table": "recording_tag"}
+{"row": {"recording_id": 77, "tag": "funk / soul"}, "table": "recording_tag"}
+{"row": {"recording_id": 77, "tag": "soul"}, "table": "recording_tag"}
+{"row": {"recording_id": 88, "tag": "new wave"}, "table": "recording_tag"}
+{"row": {"recording_id": 88, "tag": "punk"}, "table": "recording_tag"}
+{"row": {"recording_id": 88, "tag": "rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 115, "tag": "alternative rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 115, "tag": "rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 139, "tag": "art rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 139, "tag": "electronic"}, "table": "recording_tag"}
+{"row": {"recording_id": 139, "tag": "new wave"}, "table": "recording_tag"}
+{"row": {"recording_id": 139, "tag": "rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 149, "tag": "aor"}, "table": "recording_tag"}
+{"row": {"recording_id": 149, "tag": "pop rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 149, "tag": "rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 149, "tag": "soft rock"}, "table": "recording_tag"}
+{"row": {"recording_id": 189, "tag": "boom bap"}, "table": "recording_tag"}
+{"row": {"recording_id": 189, "tag": "conscious"}, "table": "recording_tag"}
+{"row": {"recording_id": 189, "tag": "hip hop"}, "table": "recording_tag"}
+{"row": {"recording_id": 189, "tag": "jazzy hip-hop"}, "table": "recording_tag"}
+{"row": {"recording_id": 195, "tag": "abstract"}, "table": "recording_tag"}
+{"row": {"recording_id": 195, "tag": "electronic"}, "table": "recording_tag"}

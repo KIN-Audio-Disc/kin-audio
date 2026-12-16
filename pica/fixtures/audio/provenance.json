@@ -1,0 +1,242 @@
+{
+  "2a7500a0cb95bed4a45604662e5c45e483195703cea9856ce68bde8834d3dbc8": {
+    "artist": "Talking Heads",
+    "bytes": 5584814,
+    "duration_s": 348.973333,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 139,
+    "release_id": 116491,
+    "release_title": "Remain In Light",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=Mmp5jAKpyns",
+      "video_id": "Mmp5jAKpyns",
+      "video_title": "Born Under Punches (The Heat Goes On)"
+    },
+    "title": "Born Under Punches (The Heat Goes On)"
+  },
+  "4b0be4e1cfd195d5d1814d815b49f085043bcb853e97d373a1edf0eb8aaf8935": {
+    "artist": "Portishead",
+    "bytes": 4115688,
+    "duration_s": 257.16,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 45,
+    "release_id": 581216,
+    "release_title": "Dummy",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=Aw8GucJ4f7E",
+      "video_id": "Aw8GucJ4f7E",
+      "video_title": "It Could Be Sweet"
+    },
+    "title": "It Could Be Sweet"
+  },
+  "569d7d14cae19d3aecf5776cdb02167e44a1c38bf85b41b01e8a64d1f5a55dc3": {
+    "artist": "A Tribe Called Quest",
+    "bytes": 4864253,
+    "duration_s": 303.935986,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 189,
+    "release_id": 87291,
+    "release_title": "The Low End Theory",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=cxN4nKk2cfk",
+      "video_id": "cxN4nKk2cfk",
+      "video_title": "A Tribe Called Quest - Jazz (We've Got) Buggin' Out (Official HD Video)"
+    },
+    "title": "Jazz (We've Got)"
+  },
+  "5900eee7e227883fb72abb3747bd1a58c5c2fa9aaf9837cd5c64eb926e3c6171": {
+    "artist": "Björk",
+    "bytes": 4946272,
+    "duration_s": 309.080816,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 195,
+    "release_id": 903450,
+    "release_title": "Vespertine",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "operator-supplied URL (fixture video was dead; the operator named this one)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=TV-lb8tDzHA",
+      "video_id": "TV-lb8tDzHA",
+      "video_title": "Björk - It's Not Up to You"
+    },
+    "title": "It's Not Up To You"
+  },
+  "83c730427c604769178f341a9a6ae3d00956d52d46e908769c5a7a3e661f8391": {
+    "artist": "Miles Davis",
+    "bytes": 13461255,
+    "duration_s": 841.266667,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 25,
+    "release_id": 37006,
+    "release_title": "Bitches Brew",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=tDZuQTe3oaE",
+      "video_id": "tDZuQTe3oaE",
+      "video_title": "Miles Runs the Voodoo Down"
+    },
+    "title": "Miles Runs The Voodoo Down"
+  },
+  "b2e7330a1d44c60b8192af1b584675b0e734e798670b35f9e765ee30cb7115ba": {
+    "artist": "Fleetwood Mac",
+    "bytes": 2109902,
+    "duration_s": 131.808095,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 149,
+    "release_id": 526351,
+    "release_title": "Rumours",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=i_tiGRSnb9U",
+      "video_id": "i_tiGRSnb9U",
+      "video_title": "Never Going Back Again- Fleetwood Mac (Reel To Reel Restoration)"
+    },
+    "title": "Never Going Back Again"
+  },
+  "b4cb8d142a11cd0530d97de0102f9ea485bad0ee40200076b50d982e1456ee94": {
+    "artist": "John Coltrane",
+    "bytes": 7407116,
+    "duration_s": 462.866667,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 1,
+    "release_id": 857505,
+    "release_title": "A Love Supreme",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=vMCHDC2Lurk",
+      "video_id": "vMCHDC2Lurk",
+      "video_title": "A Love Supreme, Pt. I – Acknowledgement"
+    },
+    "title": "Part I - Acknowledgement"
+  },
+  "c30010a162356292b66a7d3e52815d2fa883d5da565ab99986c15a044e5eeab9": {
+    "artist": "Stevie Wonder",
+    "bytes": 4558724,
+    "duration_s": 284.840249,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 77,
+    "release_id": 223419,
+    "release_title": "Innervisions",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=RxsBc5p-dPU",
+      "video_id": "RxsBc5p-dPU",
+      "video_title": "Don't You Worry 'Bout A Thing"
+    },
+    "title": "Don't You Worry 'Bout A Thing"
+  },
+  "c9fde6c404232bcc2eb6d9db1172a88a4611dbe5c75683c7f2b227db9988d927": {
+    "artist": "Radiohead",
+    "bytes": 6282388,
+    "duration_s": 392.591383,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 115,
+    "release_id": 83182,
+    "release_title": "OK Computer",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=fHiGbolFFGw",
+      "video_id": "fHiGbolFFGw",
+      "video_title": "Radiohead - Paranoid Android"
+    },
+    "title": "Paranoid Android"
+  },
+  "f4adc0942f9dd65360518a74d764e78d9a6cec8ef83118b32de3b0a2f3962dd6": {
+    "artist": "The Clash",
+    "bytes": 3353330,
+    "duration_s": 209.503107,
+    "encoded": {
+      "bitrate": "128k",
+      "channels": 2,
+      "codec": "MP3",
+      "sample_rate": 44100
+    },
+    "note": "DEVELOPMENT fixture audio. Rights are not cleared for shipping; see tools/picauthor/audio_fetch.py",
+    "recording_id": 88,
+    "release_id": 470912,
+    "release_title": "London Calling",
+    "source": {
+      "discovered_via": "discogs release videos[] (recorded fixture)",
+      "resolved_via": "discogs video (recorded fixture)",
+      "service": "youtube",
+      "uri": "https://www.youtube.com/watch?v=Ae-1RdDI08s",
+      "video_id": "Ae-1RdDI08s",
+      "video_title": "\"Rudie Can't Fail\" The Clash (1979, vinyl needle drop from UK first pressing \"London Calling\" LP)"
+    },
+    "title": "Rudie Can't Fail"
+  }
+}

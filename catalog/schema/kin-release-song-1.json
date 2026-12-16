@@ -1,0 +1,252 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kin-release-song/1",
+  "title": "kin-release-song/1 — canonical release and song model",
+  "description": "Language-neutral authority for release/song data. Pica v2 is a projection, not the authority. Identity is only (release_id, track_no).",
+  "type": "object",
+  "required": ["schema", "release", "songs"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "kin-release-song/1"
+    },
+    "release": {
+      "type": "object",
+      "required": ["release_id", "title", "display_artist"],
+      "additionalProperties": false,
+      "properties": {
+        "release_id": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+        "title": {
+          "type": "object",
+          "required": ["canon", "fold"],
+          "additionalProperties": false,
+          "properties": {
+            "canon": {"type": "string", "minLength": 1},
+            "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+          }
+        },
+        "display_artist": {
+          "type": "object",
+          "required": ["canon", "fold"],
+          "additionalProperties": false,
+          "properties": {
+            "canon": {"type": "string", "minLength": 1},
+            "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+          }
+        },
+        "label": {
+          "type": "object",
+          "required": ["canon", "fold"],
+          "additionalProperties": false,
+          "properties": {
+            "canon": {"type": "string", "minLength": 1},
+            "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+          }
+        },
+        "released": {
+          "type": "object",
+          "required": ["y", "m", "d"],
+          "additionalProperties": false,
+          "properties": {
+            "y": {"type": "integer", "minimum": 1, "maximum": 9999},
+            "m": {"type": "integer", "minimum": 1, "maximum": 12},
+            "d": {"type": "integer", "minimum": 1, "maximum": 31}
+          }
+        },
+        "cover": {
+          "type": "object",
+          "required": ["sha256", "art"],
+          "additionalProperties": false,
+          "properties": {
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "art": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["kind", "sha256", "w", "h", "fmt", "bytes"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {"type": "string", "enum": ["MEDALLION", "TILE"]},
+                  "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                  "w": {"type": "integer"},
+                  "h": {"type": "integer"},
+                  "fmt": {"type": "integer", "const": 1},
+                  "bytes": {"type": "integer"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "songs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "release_id",
+          "track_no",
+          "title",
+          "line",
+          "duration_s",
+          "artists",
+          "credits",
+          "tags",
+          "identifiers",
+          "audio",
+          "provenance"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "release_id": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+          "track_no": {"type": "integer", "minimum": 1, "maximum": 65535},
+          "title": {
+            "type": "object",
+            "required": ["canon", "fold"],
+            "additionalProperties": false,
+            "properties": {
+              "canon": {"type": "string", "minLength": 1},
+              "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+            }
+          },
+          "line": {
+            "type": "object",
+            "required": ["canon", "fold"],
+            "additionalProperties": false,
+            "properties": {
+              "canon": {"type": "string", "minLength": 1},
+              "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+            }
+          },
+          "duration_s": {"type": "integer", "minimum": 1},
+          "artists": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "order"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "object",
+                  "required": ["canon", "fold"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "canon": {"type": "string", "minLength": 1},
+                    "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+                  }
+                },
+                "order": {"type": "integer", "minimum": 0}
+              }
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "name"],
+              "additionalProperties": false,
+              "properties": {
+                "role": {"type": "string", "enum": ["PRODUCER", "WRITER", "USER"]},
+                "role_name": {
+                  "type": "object",
+                  "required": ["canon", "fold"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "canon": {"type": "string", "minLength": 1},
+                    "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+                  }
+                },
+                "name": {
+                  "type": "object",
+                  "required": ["canon", "fold"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "canon": {"type": "string", "minLength": 1},
+                    "fold": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+                  }
+                }
+              }
+            }
+          },
+          "tags": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"}
+          },
+          "identifiers": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "isrc": {"type": "string", "pattern": "^[A-Z0-9]{12}$"},
+              "iswc": {"type": "string", "pattern": "^T[0-9]{10}$"}
+            }
+          },
+          "audio": {
+            "type": "object",
+            "required": ["codec", "channels", "sample_rate_hz", "asset_id"],
+            "additionalProperties": false,
+            "properties": {
+              "codec": {"type": "string", "enum": ["NONE", "MP3"]},
+              "channels": {"type": "integer", "minimum": 0, "maximum": 2},
+              "sample_rate_hz": {"type": "integer", "minimum": 0, "maximum": 192000},
+              "asset_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "key": {"type": "string", "pattern": "^audio/[0-9a-f]{64}\\.mp3$"},
+              "bytes": {"type": "integer", "minimum": 0}
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "required": ["source_refs", "id3"],
+            "additionalProperties": false,
+            "properties": {
+              "source_refs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["system", "key"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "system": {"type": "string"},
+                    "key": {"type": "string"}
+                  }
+                }
+              },
+              "id3": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "encoding", "language", "description", "flags", "value_base64"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {"type": "string", "pattern": "^[A-Z0-9]{4}$"},
+                    "encoding": {"type": "integer", "minimum": 0, "maximum": 3},
+                    "language": {"type": "string"},
+                    "description": {"type": "string"},
+                    "flags": {"type": "integer", "minimum": 0, "maximum": 255},
+                    "value_base64": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "custom": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "value"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {"type": "string", "minLength": 1, "pattern": "^[ -~]+$"},
+                "value": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

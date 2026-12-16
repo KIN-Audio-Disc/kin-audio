@@ -1,0 +1,227 @@
+[
+  {
+    "release_id": 223419,
+    "release_title": "Innervisions",
+    "artist": "Stevie Wonder",
+    "recording_id": 77,
+    "title": "Don't You Worry 'Bout A Thing",
+    "position": 8,
+    "youtube_uri": "https://www.youtube.com/watch?v=RxsBc5p-dPU",
+    "video_title": "Don't You Worry 'Bout A Thing",
+    "match_score": 7,
+    "videos_available": 10,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=RxsBc5p-dPU",
+        "title": "Don't You Worry 'Bout A Thing",
+        "score": 7
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=wi5kA7QOCI4",
+        "title": "S̲t̲evie W̲o̲nder - In̲n̲ervision̲s (Full Album) 1973",
+        "score": 1
+      }
+    ]
+  },
+  {
+    "release_id": 116491,
+    "release_title": "Remain In Light",
+    "artist": "Talking Heads",
+    "recording_id": 139,
+    "title": "Born Under Punches (The Heat Goes On)",
+    "position": 1,
+    "youtube_uri": "https://www.youtube.com/watch?v=Mmp5jAKpyns",
+    "video_title": "Born Under Punches (The Heat Goes On)",
+    "match_score": 6,
+    "videos_available": 17,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=Mmp5jAKpyns",
+        "title": "Born Under Punches (The Heat Goes On)",
+        "score": 6
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=Mmp5jAKpyns",
+        "title": "Born Under Punches (The Heat Goes On)",
+        "score": 6
+      }
+    ]
+  },
+  {
+    "release_id": 903450,
+    "release_title": "Vespertine",
+    "artist": "Björk",
+    "recording_id": 195,
+    "title": "It's Not Up To You",
+    "position": 3,
+    "youtube_uri": "https://www.youtube.com/watch?v=TV-lb8tDzHA",
+    "video_title": "(operator-supplied URL)",
+    "match_score": 6,
+    "videos_available": 13,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=TV-lb8tDzHA",
+        "title": "(operator-supplied URL)",
+        "score": 99
+      }
+    ]
+  },
+  {
+    "release_id": 37006,
+    "release_title": "Bitches Brew",
+    "artist": "Miles Davis",
+    "recording_id": 25,
+    "title": "Miles Runs The Voodoo Down",
+    "position": 5,
+    "youtube_uri": "https://www.youtube.com/watch?v=tDZuQTe3oaE",
+    "video_title": "Miles Runs the Voodoo Down",
+    "match_score": 4,
+    "videos_available": 50,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=tDZuQTe3oaE",
+        "title": "Miles Runs the Voodoo Down",
+        "score": 4
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=tDZuQTe3oaE",
+        "title": "Miles Runs the Voodoo Down",
+        "score": 4
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=SbCt-iXIXlQ",
+        "title": "Miles Davis - Bitches Brew (1970) - full album",
+        "score": 1
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=mnnzfaeLxe4",
+        "title": "MILES DAVIS - BITCHES BREW (1970) - FULL ALBUM",
+        "score": 1
+      }
+    ]
+  },
+  {
+    "release_id": 87291,
+    "release_title": "The Low End Theory",
+    "artist": "A Tribe Called Quest",
+    "recording_id": 189,
+    "title": "Jazz (We've Got)",
+    "position": 11,
+    "youtube_uri": "https://www.youtube.com/watch?v=cxN4nKk2cfk",
+    "video_title": "A Tribe Called Quest - Jazz (We've Got) Buggin' Out (Official HD Video)",
+    "match_score": 4,
+    "videos_available": 14,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=cxN4nKk2cfk",
+        "title": "A Tribe Called Quest - Jazz (We've Got) Buggin' Out (Official HD Video)",
+        "score": 4
+      }
+    ]
+  },
+  {
+    "release_id": 470912,
+    "release_title": "London Calling",
+    "artist": "The Clash",
+    "recording_id": 88,
+    "title": "Rudie Can't Fail",
+    "position": 5,
+    "youtube_uri": "https://www.youtube.com/watch?v=Ae-1RdDI08s",
+    "video_title": "\"Rudie Can't Fail\" The Clash (1979, vinyl needle drop from UK first pressing \"London Calling\" LP)",
+    "match_score": 4,
+    "videos_available": 13,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=Ae-1RdDI08s",
+        "title": "\"Rudie Can't Fail\" The Clash (1979, vinyl needle drop from UK first pressing \"London Calling\" LP)",
+        "score": 4
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=Ae-1RdDI08s",
+        "title": "\"Rudie Can't Fail\" The Clash (1979, vinyl needle drop from UK first pressing \"London Calling\" LP)",
+        "score": 4
+      }
+    ]
+  },
+  {
+    "release_id": 526351,
+    "release_title": "Rumours",
+    "artist": "Fleetwood Mac",
+    "recording_id": 149,
+    "title": "Never Going Back Again",
+    "position": 3,
+    "youtube_uri": "https://www.youtube.com/watch?v=i_tiGRSnb9U",
+    "video_title": "Never Going Back Again- Fleetwood Mac (Reel To Reel Restoration)",
+    "match_score": 4,
+    "videos_available": 13,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=i_tiGRSnb9U",
+        "title": "Never Going Back Again- Fleetwood Mac (Reel To Reel Restoration)",
+        "score": 4
+      }
+    ]
+  },
+  {
+    "release_id": 581216,
+    "release_title": "Dummy",
+    "artist": "Portishead",
+    "recording_id": 45,
+    "title": "It Could Be Sweet",
+    "position": 4,
+    "youtube_uri": "https://www.youtube.com/watch?v=Aw8GucJ4f7E",
+    "video_title": "It Could Be Sweet",
+    "match_score": 4,
+    "videos_available": 12,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=Aw8GucJ4f7E",
+        "title": "It Could Be Sweet",
+        "score": 4
+      },
+      {
+        "uri": "https://www.youtube.com/watch?v=selAvZE6lp4",
+        "title": "It's A Fire",
+        "score": 1
+      }
+    ]
+  },
+  {
+    "release_id": 83182,
+    "release_title": "OK Computer",
+    "artist": "Radiohead",
+    "recording_id": 115,
+    "title": "Paranoid Android",
+    "position": 2,
+    "youtube_uri": "https://www.youtube.com/watch?v=fHiGbolFFGw",
+    "video_title": "Radiohead - Paranoid Android",
+    "match_score": 2,
+    "videos_available": 3,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=fHiGbolFFGw",
+        "title": "Radiohead - Paranoid Android",
+        "score": 2
+      }
+    ]
+  },
+  {
+    "release_id": 857505,
+    "release_title": "A Love Supreme",
+    "artist": "John Coltrane",
+    "recording_id": 1,
+    "title": "Part I - Acknowledgement",
+    "position": 1,
+    "youtube_uri": "https://www.youtube.com/watch?v=vMCHDC2Lurk",
+    "video_title": "A Love Supreme, Pt. I – Acknowledgement",
+    "match_score": 2,
+    "videos_available": 7,
+    "video_candidates": [
+      {
+        "uri": "https://www.youtube.com/watch?v=vMCHDC2Lurk",
+        "title": "A Love Supreme, Pt. I – Acknowledgement",
+        "score": 2
+      }
+    ]
+  }
+]

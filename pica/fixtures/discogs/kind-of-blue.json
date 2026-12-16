@@ -1,0 +1,86 @@
+{
+  "_fixture": "Recorded Discogs release payload (abridged fixture). Shape mirrors api.discogs.com/releases/<id>; the picauthor seeder runs from this file with NO network — pass --online to fetch live instead.",
+  "id": 1854540,
+  "title": "Kind Of Blue",
+  "artists": [{ "name": "Miles Davis" }],
+  "year": 1959,
+  "released": "1959-08-17",
+  "labels": [{ "name": "Columbia", "catno": "CS 8163" }],
+  "identifiers": [{ "type": "UPC", "value": "074640975717" }],
+  "genres": ["Jazz"],
+  "styles": ["Modal", "Cool"],
+  "tracklist": [
+    {
+      "position": "A1",
+      "title": "So What",
+      "duration": "9:22",
+      "artists": [{ "name": "Miles Davis" }],
+      "identifiers": [
+        { "type": "ISRC", "value": "USSM15900101" },
+        { "type": "ISWC", "value": "T1000000011" }
+      ],
+      "extraartists": [
+        { "name": "Miles Davis", "role": "Written-By" },
+        { "name": "Teo Macero", "role": "Producer" }
+      ]
+    },
+    {
+      "position": "A2",
+      "title": "Freddie Freeloader",
+      "duration": "9:46",
+      "artists": [{ "name": "Miles Davis" }],
+      "identifiers": [
+        { "type": "ISRC", "value": "USSM15900102" },
+        { "type": "ISWC", "value": "T1000000012" }
+      ],
+      "extraartists": [
+        { "name": "Miles Davis", "role": "Written-By" },
+        { "name": "Teo Macero", "role": "Producer" }
+      ]
+    },
+    {
+      "position": "A3",
+      "title": "Blue In Green",
+      "duration": "5:37",
+      "artists": [{ "name": "Miles Davis" }],
+      "identifiers": [
+        { "type": "ISRC", "value": "USSM15900103" },
+        { "type": "ISWC", "value": "T1000000013" }
+      ],
+      "extraartists": [
+        { "name": "Bill Evans", "role": "Written-By" },
+        { "name": "Miles Davis", "role": "Written-By" },
+        { "name": "Teo Macero", "role": "Producer" }
+      ]
+    },
+    {
+      "position": "B1",
+      "title": "All Blues",
+      "duration": "11:33",
+      "artists": [{ "name": "Miles Davis" }],
+      "identifiers": [
+        { "type": "ISRC", "value": "USSM15900104" },
+        { "type": "ISWC", "value": "T1000000014" }
+      ],
+      "extraartists": [
+        { "name": "Miles Davis", "role": "Written-By" },
+        { "name": "Teo Macero", "role": "Producer" }
+      ]
+    },
+    {
+      "position": "B2",
+      "title": "Flamenco Sketches",
+      "duration": "9:26",
+      "artists": [{ "name": "Miles Davis" }],
+      "identifiers": [
+        { "type": "ISRC", "value": "USSM15900105" },
+        { "type": "ISWC", "value": "T1000000015" }
+      ],
+      "extraartists": [
+        { "name": "Miles Davis", "role": "Written-By" },
+        { "name": "Bill Evans", "role": "Written-By" },
+        { "name": "Teo Macero", "role": "Producer" }
+      ]
+    }
+  ]
+}
