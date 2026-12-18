@@ -74,4 +74,24 @@ if(NOT _be_rc EQUAL 0)
     "MVE gate FAILED: src/platform/mve/dsp_backend.c did not compile:\n${_be_err}")
 endif()
 
-message("MVE gate passed: probe + dsp_backend.c compile under ${ARM_CC}")
+# (c) The variable-Q core is part of the same firmware library and must
+# build under the same Cortex-M55 flags. Compiling all three TUs (not one
+# merged probe) also catches a private header that only happens to work on
+# the host include path.
+set(_vq_sources vq_plan.c vq_core.c vq_meter.c)
+foreach(_vq_src IN LISTS _vq_sources)
+  execute_process(
+    COMMAND "${ARM_CC}" ${MVE_FLAGS}
+            -I "${SOURCE_DIR}/include" -I "${SOURCE_DIR}/src"
+            "${SOURCE_DIR}/src/vq/${_vq_src}"
+            -o "${BINARY_DIR}/${_vq_src}.o"
+    RESULT_VARIABLE _vq_rc
+    OUTPUT_VARIABLE _vq_out
+    ERROR_VARIABLE _vq_err)
+  if(NOT _vq_rc EQUAL 0)
+    message(FATAL_ERROR
+      "MVE gate FAILED: src/vq/${_vq_src} did not compile:\n${_vq_err}")
+  endif()
+endforeach()
+
+message("MVE gate passed: probe + dsp_backend.c + 3 variable-Q TUs compile under ${ARM_CC}")

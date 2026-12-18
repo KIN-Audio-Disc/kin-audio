@@ -40,6 +40,9 @@ export const ENGINE_SOURCES = [
   "src/spectro/spectro_cache.c",
   "src/spectro/spectro_column.c",
   "src/spectro/spectro_refine.c",
+  "src/vq/vq_plan.c",
+  "src/vq/vq_core.c",
+  "src/vq/vq_meter.c",
   "src/codec/codec.c",
 ];
 

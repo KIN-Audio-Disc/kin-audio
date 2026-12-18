@@ -164,6 +164,11 @@ add_library(noctilio STATIC
     src/spectro/spectro_column.c
     src/spectro/spectro_refine.c
 
+    # Variable-Q analysis core (prototype; beside the tile engine, not replacing it)
+    src/vq/vq_plan.c
+    src/vq/vq_core.c
+    src/vq/vq_meter.c
+
     # Codec: file WAV (stdio, host) + embedded MP3 (caller instance and
     # read callback, no stdio, no heap). They are independent TUs on
     # purpose — see src/codec/mp3_embedded.c's header comment.
@@ -318,6 +323,18 @@ if(NOCTILIO_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
     add_test(NAME test_fp_determinism COMMAND test_fp_determinism)
     set_tests_properties(test_fp_determinism PROPERTIES LABELS "dsp")
 
+    # ── Variable-Q host benchmark (helper binary + smoke test) ─────────
+    # Built for every host test lane so it cannot rot. `--smoke` runs one
+    # tiny config and prints a HOST-ONLY wall clock; there is deliberately
+    # NO timing threshold in CTest — a host stopwatch is not a device gate.
+    # The full tool (no arguments) is run by hand and its numbers are
+    # recorded in docs/VQ_BENCH.md.
+    add_executable(vq_bench tools/vq_bench.c)
+    target_link_libraries(vq_bench PRIVATE noctilio m)
+    target_include_directories(vq_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    add_test(NAME vq_bench_smoke COMMAND vq_bench --smoke)
+    set_tests_properties(vq_bench_smoke PROPERTIES LABELS "vq")
+
     # ── Arena purity gate (symbol level) ────────────────────────────────
     # test_arena proves the arena LIFECYCLE (init_with_arena, render,
     # shutdown) allocates zero times at RUNTIME, with a counting allocator.
@@ -352,6 +369,8 @@ if(NOCTILIO_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
 #     codec.c.o         file codec context (control path; no filesystem on device)
 #     spectro.c.o       spectrogram planes (separate subsystem, own budget knob)
 #     spectro_refine.c.o spectrogram refine planes (same subsystem)
+#     vq_core.c.o       variable-Q prototype: FFT plans + buffers at init ONLY;
+#                       push/finish/getters/copy allocate nothing (control path)
 #
 #   everything else: NO allocator reference at all. That includes the five
 #   objects the arena lifecycle is made of (engine, track, mixer, bus,
@@ -374,7 +393,7 @@ string(REPLACE "\n" ";" _lines "${_out}")
 # so does every function the render path calls into. They may not allocate.
 set(_core engine.c.o track.c.o mixer.c.o bus.c.o crossfade.c.o)
 # Allowlisted allocators (see the header comment above).
-set(_allow arena.c.o fft.c.o pitch.c.o codec.c.o spectro.c.o spectro_refine.c.o)
+set(_allow arena.c.o fft.c.o pitch.c.o codec.c.o spectro.c.o spectro_refine.c.o vq_core.c.o)
 set(_seen_members "")
 set(_violations "")
 set(_arena_syms "")
@@ -430,10 +449,10 @@ endforeach()
 
 if(_violations)
   string(REPLACE ";" "\n  " _pretty "${_violations}")
-  message(FATAL_ERROR "arena-purity: allocator referenced outside the allowlist:\n  ${_pretty}\nAllowlisted: arena.c (malloc/free, heap branch only), fft.c, pitch.c, codec.c, spectro.c, spectro_refine.c. Everything else — including engine.c, track.c, mixer.c, bus.c, crossfade.c and every dsp primitive — must be allocation-free. Carry the scratch in the arena instead.")
+  message(FATAL_ERROR "arena-purity: allocator referenced outside the allowlist:\n  ${_pretty}\nAllowlisted: arena.c (malloc/free, heap branch only), fft.c, pitch.c, codec.c, spectro.c, spectro_refine.c, vq_core.c (init only). Everything else — including engine.c, track.c, mixer.c, bus.c, crossfade.c and every dsp primitive — must be allocation-free. Carry the scratch in the arena instead.")
 endif()
 
-message(STATUS "arena-purity: ${_alloc_refs} allocator reference(s) in the archive, all inside the allowlist (arena heap branch, fft plans, vocoder, file codec, spectro planes); the core lifecycle + dsp primitives reference none")
+message(STATUS "arena-purity: ${_alloc_refs} allocator reference(s) in the archive, all inside the allowlist (arena heap branch, fft plans, vocoder, file codec, spectro planes, variable-Q init); the core lifecycle + dsp primitives reference none")
 ]==])
         add_test(NAME test_arena_purity
             COMMAND ${CMAKE_COMMAND}

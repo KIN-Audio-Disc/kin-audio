@@ -230,6 +230,12 @@ set_tests_properties(test_spectro_cross_golden PROPERTIES LABELS "spectro")
 
 noc_test(test_spectro_config_validation "spectro")
 
+# ── Variable-Q prototype core (separate from the spectro ABI) ──────────
+# Plan getters, deterministic u8 image, short-stream safety, band mapping
+# monotonicity, the shared meter against an independent reference, and the
+# failure-code contract. Nothing here touches the spectro goldens.
+noc_test(test_vq "vq")
+
 # ── Refine-vs-pyramid differential (G3) ─────────────────────────────────
 # The ADR headline invariant: a refined tile and a pyramid tile at the same
 # fft_size/hop must hold byte-identical u8 values.
