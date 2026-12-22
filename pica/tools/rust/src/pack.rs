@@ -1,6 +1,6 @@
 //! The pica v3 wire packer (`CATALOG.md` §6-§7.6).
 //!
-//! Port of the retired `picapack.pack_master`: deterministic pack, byte-identical
+//! Port of the Python `picapack.pack_master`: deterministic pack, byte-identical
 //! output for the same master, every refusal named. The wire is v3: one 12-byte
 //! `AUDIO` frame `0x000A` per record (no `0x000B`), explicit `NONE` emits codec 0
 //! with all-zero fields.

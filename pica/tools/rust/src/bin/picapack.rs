@@ -1,4 +1,4 @@
-//! `picapack` CLI — `pack`, `check`, `--selftest`, mirroring the retired
+//! `picapack` CLI — `pack`, `check`, `--selftest`, mirroring the Python
 //! Python tool's arguments, stdout, stderr and exit codes.
 
 use std::io::{self, Write};

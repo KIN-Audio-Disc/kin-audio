@@ -1,6 +1,6 @@
 //! Master loading: `.json` masters and picauthor `.jsonl` exports.
 //!
-//! Port of the retired `picapack.load_master` / `load_master_any` and of
+//! Port of the Python `picapack.load_master` / `load_master_any` and of
 //! picauthor's `rows_to_master` (the single DB/JSONL -> master mapping, so the
 //! JSONL path cannot diverge from the authoring tool). The `.db` (SQLite)
 //! master stays with `tools/picauthor` until the SQLite sidecar decision; this

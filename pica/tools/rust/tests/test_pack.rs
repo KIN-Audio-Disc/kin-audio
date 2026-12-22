@@ -2,10 +2,11 @@
 //! the AUDIO frame rules, the named refusals, the art section helper, the
 //! fold vectors and the committed-pack wire checks.
 //!
-//! The packer's wire output for `fixtures/master.sample.json` and for the
-//! cover-less `fixtures/catalog.seed.jsonl` is pinned by sha256 — both digests
-//! were verified byte-identical against the retired Python packer before it
-//! was kept for the JPEG cover path (see the README's named gap).
+//! The packer's wire output for `fixtures/master.sample.json`, for the
+//! cover-less `fixtures/catalog.seed.jsonl` and for the full seeded catalog
+//! is pinned by sha256 — every digest verified byte-identical against the
+//! retired Python packer, whose last open gap (the JPEG cover decode) is
+//! closed by `lib-jpeg` 0.3.0.
 
 mod common;
 
@@ -220,8 +221,13 @@ fn selftest_is_green_and_names_every_refusal() {
     ] {
         assert!(out.contains(marker), "selftest output lacks {marker:?}:\n{out}");
     }
-    // The named lib-jpeg gap is stated by the tool itself, not only in docs.
-    assert!(out.contains("SELFTEST art: GAP:"), "{out}");
+    // The lib-jpeg gap is closed: the selftest states the parity and prints no
+    // GAP line.
+    assert!(
+        out.contains("SELFTEST art: all 10 vendored JPEG masters decode"),
+        "{out}"
+    );
+    assert!(!out.contains("GAP"), "{out}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! The AUDIO frame descriptor (`CATALOG.md` §7.6, §14).
 //!
-//! Port of the retired `picapack.audio_descriptor` / `audio_payload` /
+//! Port of the Python `picapack.audio_descriptor` / `audio_payload` /
 //! `audio_asset_key`: codec u16 LE (0 NONE, 1..7 codecs), channels u8,
 //! bits_per_sample u8 (8|16|24|32), sample_rate u32 (bare Hz), asset u32 =
 //! 12 payload bytes.

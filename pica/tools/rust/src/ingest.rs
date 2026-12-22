@@ -1,6 +1,6 @@
 //! `pica-cover-ingest/1` — the named cover-image admission contract.
 //!
-//! Port of the retired `tools/picapack/cover_ingest.py`: byte-level magic
+//! Port of the Python `tools/picapack/cover_ingest.py`: byte-level magic
 //! sniff, header geometry, dimension/pixel caps, alpha/animation/EXIF
 //! orientation refusals, and only THEN a pixel decode — now through the
 //! owned `kin-lib` decoders (`lib-jpeg`, `lib-png`, `lib-webp`) instead of
@@ -472,7 +472,30 @@ pub fn decode_cover_image(
     let mut rgb = vec![0u8; pixels * 3];
     match info.format {
         "JPEG" => {
-            if let Err(error) = jpeg::decode_rgb8(data, &mut rgb) {
+            // lib-jpeg 0.3.0 exact path: `info` + `rgb8_len` size the
+            // caller-owned buffers, `decode_scratch_len` sizes the
+            // coefficient scratch (no progressive block budget), and
+            // `decode_rgb8_scratch` renders bit-exact libjpeg pixels.
+            let jinfo = match jpeg::info(data) {
+                Ok(jinfo) => jinfo,
+                Err(error) => return refuse("COVER_DECODE_FAILED", format!("jpeg: {error:?}")),
+            };
+            let need = match jpeg::rgb8_len(&jinfo) {
+                Some(need) => need,
+                None => return refuse("COVER_DECODE_FAILED", "jpeg: bad dimensions"),
+            };
+            if need != rgb.len() {
+                return refuse(
+                    "COVER_DECODE_FAILED",
+                    format!("jpeg: rgb8_len {need} disagrees with header {}", rgb.len()),
+                );
+            }
+            let scratch_len = match jpeg::decode_scratch_len(data) {
+                Ok(len) => len,
+                Err(error) => return refuse("COVER_DECODE_FAILED", format!("jpeg: {error:?}")),
+            };
+            let mut scratch = vec![0u8; scratch_len];
+            if let Err(error) = jpeg::decode_rgb8_scratch(data, &mut rgb, &mut scratch) {
                 return refuse("COVER_DECODE_FAILED", format!("jpeg: {error:?}"));
             }
         }

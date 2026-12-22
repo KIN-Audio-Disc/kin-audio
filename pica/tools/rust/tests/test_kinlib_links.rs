@@ -63,11 +63,12 @@ fn links_all_owned_kin_lib_rlibs() {
     webp::decode_rgb8(&webp_data, &mut rgb, &mut wscratch).unwrap();
 
     // lib-jpeg: the committed JPEG ingest fixture reports 400x400 4:2:0 and
-    // decodes to RGB8 (the pixels differ from libjpeg — the named gap).
+    // decodes bit-exact to RGB8 through the caller-owned scratch API.
     let jpeg_data = read("cover-ingest/valid-sample.jpg");
     let jinfo = jpeg::info(&jpeg_data).unwrap();
     assert_eq!((jinfo.width, jinfo.height), (400, 400));
     assert_eq!(jinfo.components, 3);
     let mut jrgb = vec![0u8; jpeg::rgb8_len(&jinfo).unwrap()];
-    jpeg::decode_rgb8(&jpeg_data, &mut jrgb).unwrap();
+    let mut jscratch = vec![0u8; jpeg::decode_scratch_len(&jpeg_data).unwrap()];
+    jpeg::decode_rgb8_scratch(&jpeg_data, &mut jrgb, &mut jscratch).unwrap();
 }

@@ -2,10 +2,9 @@
 //! by sha256, the crop/resample contract, the pinned 104-px digests and the
 //! named refusals.
 //!
-//! The ten vendored masters are progressive 4:4:4 JPEGs the pinned `lib-jpeg`
-//! refuses (named gap), so the decode-dependent assertions run on the
-//! committed PNG/WebP ingest fixtures and the vendored-master digests are
-//! pinned as the target for when lib-jpeg lands.
+//! The ten vendored masters are progressive 4:4:4 JPEGs; `lib-jpeg` 0.3.0
+//! decodes them bit-exact through its caller-owned scratch API, so the pinned
+//! 104-px digests below are re-derivable from the packed pixels.
 
 mod common;
 
@@ -26,9 +25,8 @@ const SLUGS: [&str; 10] = [
 
 /// Pinned digests of `cover_source(slug, 104)`: sha256 of the RGB bytes in
 /// row-major order, re-derived from the declared Pillow/libjpeg oracle before
-/// the port. They pin the crop/resample step independently of the packer; the
-/// vendored-master test at the bottom asserts they are NOT yet reproducible
-/// with the pinned `lib-jpeg`.
+/// the port. `cover_source_output_is_pinned` asserts the Rust cover pipeline
+/// reproduces every one of them.
 const PINNED_104: [(&str, &str); 10] = [
     (
         "a-love-supreme",
@@ -194,34 +192,41 @@ fn art_payload_is_box_and_quantise_of_cover_source() {
 }
 
 #[test]
-fn the_ten_vendored_masters_are_the_named_decode_gap() {
-    // Every vendored master is refused by the pinned lib-jpeg with the named
-    // COVER_DECODE_FAILED refusal, so none of the pinned 104 digests is
-    // reproducible yet. When a kin-lib lane closes the gap this test fails:
-    // replace it with the PINNED_104 digest loop.
+fn the_ten_vendored_masters_decode_to_square_rgb_rows() {
+    // Every vendored master is a 600x600-class progressive 4:4:4 JPEG. Before
+    // lib-jpeg 0.3.0 each one refused with COVER_DECODE_FAILED (legacy
+    // decode_rgb8 above MAX_FALLBACK_BLOCKS); the scratch path now yields the
+    // full native grid and a 104x104 cover_source crop.
     for slug in SLUGS {
         let sha = sha_of(slug);
-        let err = picapack::cover::cover_source(&sha, 104)
-            .expect_err("pinned lib-jpeg refuses the vendored master");
+        let native = picapack::cover::native_cover_rows(&sha)
+            .unwrap_or_else(|e| panic!("{slug}: {e}"));
+        assert!(native.len() >= 590, "{slug}: {} rows", native.len());
         assert!(
-            err.to_string().starts_with("COVER_DECODE_FAILED"),
-            "{slug}: {err}"
+            native.iter().all(|r| r.len() == native[0].len()),
+            "{slug}: ragged rows"
         );
-        assert!(err.to_string().contains("jpeg: BufferTooSmall"), "{slug}: {err}");
-    }
-    // The pinned digests are present and distinct: the target is recorded.
-    let digests: std::collections::BTreeSet<&str> = PINNED_104.iter().map(|(_, d)| *d).collect();
-    assert_eq!(digests.len(), 10);
-    for slug in SLUGS {
-        assert!(PINNED_104.iter().any(|(s, _)| *s == slug), "{slug}");
+        assert!(native[0].len() >= 590, "{slug}: {} cols", native[0].len());
+        let rows = picapack::cover::cover_source(&sha, 104)
+            .unwrap_or_else(|e| panic!("{slug}: {e}"));
+        assert_eq!(rows.len(), 104, "{slug}");
+        assert!(rows.iter().all(|r| r.len() == 104), "{slug}");
+        let distinct: std::collections::BTreeSet<(u8, u8, u8)> =
+            rows.iter().flat_map(|r| r.iter().copied()).collect();
+        assert!(distinct.len() > 100, "{slug}: {} distinct colours", distinct.len());
     }
 }
 
 #[test]
-#[ignore = "named gap: lib-jpeg is not byte-identical to libjpeg (IDCT + chroma upsampling)"]
 fn cover_source_output_is_pinned() {
     for (slug, want) in PINNED_104 {
         let rows = picapack::cover::cover_source(&sha_of(slug), 104).unwrap();
         assert_eq!(rows_sha(&rows), want, "{slug}");
+    }
+    // The pinned digests are present and distinct: ten masters, ten digests.
+    let digests: std::collections::BTreeSet<&str> = PINNED_104.iter().map(|(_, d)| *d).collect();
+    assert_eq!(digests.len(), 10);
+    for slug in SLUGS {
+        assert!(PINNED_104.iter().any(|(s, _)| *s == slug), "{slug}");
     }
 }

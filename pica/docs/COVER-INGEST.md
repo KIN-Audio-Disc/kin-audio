@@ -16,14 +16,18 @@ contract id, same 13 refusal names, same header parsers, same policy) over the
 owned `kin-lib` decoders `lib-jpeg`, `lib-png` and `lib-webp` instead of
 Pillow. Its gate is `cargo test --locked` in `tools/rust` (`tests/test_cover_ingest.rs`).
 
-**Byte parity today:** PNG and WebP — all six committed
-`fixtures/cover-ingest/golden/` files reproduce byte for byte. **JPEG — OPEN:**
-the pinned `lib-jpeg` refuses the ten vendored 600x600 progressive 4:4:4
-masters (`MAX_FALLBACK_BLOCKS = 4096`) and is not byte-identical to libjpeg on
-the images it does decode (integer Loeffler IDCT + nearest-neighbour chroma
-vs libjpeg's IDCT + fancy upsampling). The Python implementation and
-`requirements.txt` (Pillow) therefore stay until that gap closes; the full
-statement and the pinned digests are in `tools/rust/README.md`.
+**Byte parity: all three formats.** All nine committed
+`fixtures/cover-ingest/golden/` files (JPEG, PNG and WebP at 104, 176 and the
+52-px panel), the ten `PINNED_104` vendored-master digests and the shipped
+`fixtures/catalog.seed.pack` reproduce byte for byte from the Rust cover
+ingest. `lib-jpeg` 0.3.0 renders libjpeg's pixel path (islow IDCT, fancy
+chroma upsampling, fixed-point YCbCr) and decodes the ten 600x600-class
+progressive 4:4:4 masters through its caller-owned scratch API
+(`decode_scratch_len` + `decode_rgb8_scratch`, no progressive block budget).
+The Python implementation and `requirements.txt` (Pillow 13.0.0, the
+committed goldens' oracle) remain: `tools/picauthor/picauthor.py` still
+imports `picapack.py`, so retiring the Python packer is pending the
+picauthor sidecar/SQLite decision (`tools/rust/README.md`).
 
 ## Why a separate admission step
 
@@ -112,11 +116,14 @@ du -sk pillow-13.0.0.dist-info                            -> 136 KB
 bytes of files under pillow-13.0.0.dist-info/             -> 117,355
 ```
 
-The footprint is a host-authoring cost; none of it ships in a v2 pack or in
-the freestanding C reader. **Decision for this change: keep the pin and keep
-Pillow.** Removing it or replacing its decode silently would move the ten
-committed cover hashes and the catalog golden; that is a deliberate
-re-baseline with owner sign-off, not a tidy-up. **Follow-up decision to be
+The footprint is a host-authoring cost; none of it ships in a v3 pack or in
+the freestanding C reader. **Decision: keep the pin and keep Pillow.**
+Removing it or replacing its decode silently would move the ten committed
+cover hashes and the catalog golden; that is a deliberate re-baseline with
+owner sign-off, not a tidy-up. Pillow is now only the CI decode oracle — the
+Rust packer reproduces every golden from `kin-lib` — and retiring the Python
+packer (with its Pillow pin) is pending the `tools/picauthor` sidecar/SQLite
+decision, because `picauthor.py` imports `picapack.py`. **Follow-up decision to be
 taken explicitly, not assumed:** extract one shared decoder/admission library
 so authoring and the browser/device consumers use the same named rules. Until
 that decision is made, each consumer must state which half it implements.

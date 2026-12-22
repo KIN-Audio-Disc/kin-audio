@@ -1,6 +1,6 @@
 //! Pure-ASCII text fold for the pica wire (`CATALOG.md` §7).
 //!
-//! Port of the retired `picapack.fold`: `unicodedata.normalize("NFKD",
+//! Port of the Python `picapack.fold`: `unicodedata.normalize("NFKD",
 //! s.casefold())` filtered to ASCII, then whitespace collapse. The NFKD +
 //! casefold data lives in `fold_table.rs`; the policy (whitespace collapse,
 //! empty-fold and printable-ASCII refusals) is here.

@@ -101,15 +101,19 @@ if(PICA_BUILD_TESTS)
     COMMAND ${CARGO} test --locked
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust)
 
-  # CLI golden row: selftest, byte-identical sample pack (sha256 pinned against
-  # the Python packer), check, the named budget refusal and the untouched
-  # committed catalog.seed.pack golden.
+  # CLI golden row: selftest (no GAP line, nine cover-ingest goldens), the
+  # byte-identical sample pack (sha256 pinned against the Python packer), the
+  # byte-identical seeded catalog pack over the JPEG cover masters, check, the
+  # named budget refusal and the unchanged catalog.seed.pack golden.
   add_test(NAME pica-rust-cli
     COMMAND ${CMAKE_COMMAND}
       -DBIN=${KIN_PICAPACK_BIN}
       -DSAMPLE_MASTER=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/master.sample.json
       -DSAMPLE_PACK_SHA=6fd0dbc8c1d57bf3d43869a95893a5654144ea4173a715b0a498bb3061625797
+      -DSEED_JSONL=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.seed.jsonl
       -DSEED_PACK=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.seed.pack
+      -DSEED_PACK_SHA=a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b
+      -DGOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/cover-ingest/golden
       -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_cli.cmake)
   set_tests_properties(pica-rust-cli PROPERTIES DEPENDS pica-rust)

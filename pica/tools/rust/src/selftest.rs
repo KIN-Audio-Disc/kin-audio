@@ -39,11 +39,6 @@ fn int_value(v: i64) -> Value {
     Value::Number(json::Number::Raw(v.to_string()))
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = sha256::digest(bytes);
-    digest.iter().map(|b| format!("{b:02x}")).collect()
-}
-
 fn tracks_mut(master: &mut Value) -> &mut Vec<Value> {
     if let Value::Object(members) = master {
         if let Some((_, Value::Array(items))) = members.iter_mut().find(|(k, _)| k == "tracks") {
@@ -66,38 +61,35 @@ fn releases_mut(master: &mut Value) -> &mut Vec<Value> {
     panic!("master has no releases array");
 }
 
-/// The cover the selftest packs: the first vendored master that decodes with
-/// the owned decoders. The ten vendored masters are progressive 4:4:4 JPEGs
-/// that the pinned `lib-jpeg` refuses (named gap, see README), so the selftest
-/// falls back to the committed PNG ingest fixture and says so.
-fn selftest_cover() -> Option<(String, Vec<u8>, String)> {
+/// How many vendored cover masters decode with the owned decoders. All ten
+/// are 600x600-class progressive 4:4:4 JPEGs; `lib-jpeg` 0.3.0 decodes them
+/// bit-exact through its caller-owned scratch API (islow IDCT, fancy chroma
+/// upsampling, fixed-point YCbCr), with no progressive block budget.
+fn vendored_masters_decoded() -> usize {
     let dir = cover::cover_dir();
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .ok()?
-        .filter_map(|e| e.ok())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| n.to_ascii_lowercase().ends_with(".jpg"))
-        .collect();
+    let mut names: Vec<String> = match std::fs::read_dir(&dir) {
+        Ok(entries) => entries
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.to_ascii_lowercase().ends_with(".jpg"))
+            .collect(),
+        Err(_) => return 0,
+    };
     names.sort();
-    for name in names {
-        let path = dir.join(&name);
-        if let Ok(data) = std::fs::read(&path) {
-            if cover::decode_cover(&data, Some(&name)).is_ok() {
-                let sha = sha256_hex(&data);
-                return Some((sha, data, name));
-            }
-        }
-    }
-    None
+    names
+        .iter()
+        .filter(|name| match std::fs::read(dir.join(name)) {
+            Ok(data) => cover::decode_cover(&data, Some(name)).is_ok(),
+            Err(_) => false,
+        })
+        .count()
 }
 
-
-
-/// The art pipeline over the committed PNG ingest fixture, byte-compared with
-/// the committed goldens (`fixtures/cover-ingest/golden/`).
-fn art_pipeline_selftest() -> Result<(), String> {
+/// The art pipeline over the committed ingest fixtures, byte-compared with
+/// the committed goldens (`fixtures/cover-ingest/golden/`): every accepted
+/// format (JPEG, PNG, WebP) at 104, 176 and the 52-px panel.
+fn art_pipeline_selftest() -> Result<usize, String> {
     let root = pica_root().join("fixtures").join("cover-ingest");
-    let data = std::fs::read(root.join("valid-sample.png")).map_err(|e| e.to_string())?;
     let quantise_rows = |rows: &cover::Rows| -> Vec<u8> {
         let mut out = Vec::new();
         for row in rows {
@@ -110,22 +102,47 @@ fn art_pipeline_selftest() -> Result<(), String> {
         }
         out
     };
-    let tile_src = cover::cover_source_bytes(&data, 104, Some("valid-sample.png"))
-        .map_err(|e| e.to_string())?;
-    let want_104 = std::fs::read(root.join("golden").join("valid-sample-png.rgb444-104.bin"))
-        .map_err(|e| e.to_string())?;
-    if quantise_rows(&tile_src) != want_104 {
-        return Err("rgb444-104 differs from the committed golden".to_string());
+    let level = |n: u16| (3 * n + 7) / 15;
+    let mut checked = 0usize;
+    for name in ["valid-sample.jpg", "valid-sample.png", "valid-sample.webp"] {
+        let stem = name.replace('.', "-");
+        let data = std::fs::read(root.join(name)).map_err(|e| format!("{name}: {e}"))?;
+        let tile_src = quantise_rows(
+            &cover::cover_source_bytes(&data, 104, Some(name)).map_err(|e| e.to_string())?,
+        );
+        let want_104 = std::fs::read(root.join("golden").join(format!("{stem}.rgb444-104.bin")))
+            .map_err(|e| e.to_string())?;
+        if tile_src != want_104 {
+            return Err(format!("{name}: rgb444-104 differs from the committed golden"));
+        }
+        let med_src =
+            cover::cover_source_bytes(&data, 352, Some(name)).map_err(|e| e.to_string())?;
+        let med = cover::box_downscale(&med_src, 176).map_err(|e| e.to_string())?;
+        let want_176 = std::fs::read(root.join("golden").join(format!("{stem}.rgb444-176.bin")))
+            .map_err(|e| e.to_string())?;
+        if quantise_rows(&med) != want_176 {
+            return Err(format!("{name}: rgb444-176 differs from the committed golden"));
+        }
+        // The committed 52-px panel golden is the first 52*52 words of the
+        // 104-px RGB444 stream (`gen_cover_ingest_fixtures.py::panel_rgb222`).
+        let panel: Vec<u8> = tile_src
+            .chunks_exact(2)
+            .take(52 * 52)
+            .map(|w| {
+                let word = u16::from_le_bytes([w[0], w[1]]);
+                ((level((word >> 8) & 15) << 4)
+                    | (level((word >> 4) & 15) << 2)
+                    | level(word & 15)) as u8
+            })
+            .collect();
+        let want_52 = std::fs::read(root.join("golden").join(format!("{stem}.rgb222-52.bin")))
+            .map_err(|e| e.to_string())?;
+        if panel != want_52 {
+            return Err(format!("{name}: rgb222-52 differs from the committed golden"));
+        }
+        checked += 3;
     }
-    let med_src = cover::cover_source_bytes(&data, 352, Some("valid-sample.png"))
-        .map_err(|e| e.to_string())?;
-    let med = cover::box_downscale(&med_src, 176).map_err(|e| e.to_string())?;
-    let want_176 = std::fs::read(root.join("golden").join("valid-sample-png.rgb444-176.bin"))
-        .map_err(|e| e.to_string())?;
-    if quantise_rows(&med) != want_176 {
-        return Err("rgb444-176 differs from the committed golden".to_string());
-    }
-    Ok(())
+    Ok(checked)
 }
 
 pub fn selftest() -> i32 {
@@ -171,16 +188,15 @@ pub fn selftest() -> i32 {
     }
 
     // 2b. Release art: the pipeline, the wire section and the named
-    // refusals. The ten vendored masters are progressive 4:4:4 JPEGs that the
-    // pinned `lib-jpeg` refuses (`MAX_FALLBACK_BLOCKS` = 4096; 600x600 4:4:4
-    // needs 16,875 blocks), so the art PACK path over the shipped covers is a
-    // NAMED GAP: the selftest proves the pipeline on the committed PNG ingest
-    // fixture, proves the art wire section with synthetic payloads, proves
-    // the three cover refusals, and prints the gap.
+    // refusals. All ten vendored masters are progressive 4:4:4 JPEGs that
+    // `lib-jpeg` 0.3.0 decodes bit-exact through its caller-owned scratch
+    // API, so the art pipeline is proved on the committed JPEG, PNG and WebP
+    // ingest fixtures, the art wire section with synthetic payloads, and the
+    // three cover refusals.
     match art_pipeline_selftest() {
-        Ok(()) => println!(
-            "SELFTEST art: crop -> box -> RGB444 pipeline matches the committed \
-             valid-sample-png goldens (rgb444-104 + rgb444-176)"
+        Ok(checked) => println!(
+            "SELFTEST art: crop -> box -> RGB444 pipeline matches all {checked} \
+             committed cover-ingest goldens (jpeg/png/webp x 104/176/52)"
         ),
         Err(error) => {
             println!("SELFTEST art: FAILED: pipeline: {error}");
@@ -288,14 +304,16 @@ pub fn selftest() -> i32 {
             }
             Err(_) => {}
         }
-        // The named gap: the ten vendored masters are refused by lib-jpeg.
-        let vendored = selftest_cover();
-        if vendored.is_none() {
+        // The ten vendored masters decode through the lib-jpeg scratch path.
+        let decoded = vendored_masters_decoded();
+        if decoded == 10 {
             println!(
-                "SELFTEST art: GAP: the ten vendored masters are progressive 4:4:4 JPEGs the \
-                 pinned lib-jpeg refuses (MAX_FALLBACK_BLOCKS = 4096); packing their art is OPEN \
-                 until lib-jpeg lifts that cap and matches libjpeg's decode"
+                "SELFTEST art: all 10 vendored JPEG masters decode bit-exact \
+                 (lib-jpeg scratch path: islow IDCT, fancy upsampling, fixed-point YCbCr)"
             );
+        } else {
+            println!("SELFTEST art: FAILED: {decoded}/10 vendored masters decoded");
+            failures += 1;
         }
     }
 

@@ -1,6 +1,6 @@
 //! Python-compatible accessors over the `lib-json` DOM.
 //!
-//! The retired packer read masters as Python dicts (`t.get("k", default)`,
+//! The Python packer read masters as Python dicts (`t.get("k", default)`,
 //! truthiness, `int(x)`, `str(x)`). These helpers keep the same semantics on
 //! `json::Value` so every refusal and byte stays identical.
 

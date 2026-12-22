@@ -1,6 +1,6 @@
 //! Cover master → release art pipeline (CATALOG.md §7.5, §13.4).
 //!
-//! Port of the retired `tools/picapack/picapack.py` cover section:
+//! Port of the Python `tools/picapack/picapack.py` cover section:
 //! `cover_source`, `cover_source_bytes`, `box_downscale`, `quantise444`,
 //! `art_payload`, `art_payloads`. The decode stage is the shared ingest
 //! contract ([`crate::ingest`]); the crop → box → RGB444 arithmetic is
@@ -10,7 +10,7 @@
 use crate::ingest;
 use std::path::{Path, PathBuf};
 
-/// A refused cover or pack operation, carrying the retired tool's message.
+/// A refused cover or pack operation, carrying the Python tool's message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackError(pub String);
 

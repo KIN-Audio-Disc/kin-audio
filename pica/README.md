@@ -16,8 +16,8 @@ clock.
 | `src/reader.c` | record walk + frame iteration (unknown ids skipped by size) + typed getters |
 | `src/art.c` | the release art accessor: copy `2*w*h` RGB444 bytes for MEDALLION or TILE, or refuse (missing / malformed / too-small cap) |
 | `src/audio.c` | the AUDIO accessor: codec, channels, bits_per_sample, sample rate (bare Hz) and the audio asset id for one record; refuses missing / malformed / repeated frames with no fallback |
-| `tools/rust/` | the owned Rust packer workspace (`kin-picapack`): library + `picapack` binary over the sibling `kin-lib` rlibs, `cargo test --locked` (`tools/rust/README.md`) |
-| `tools/picapack/picapack.py` | the Python packer — kept until the Rust packer reproduces the JPEG cover goldens (`tools/rust/README.md`, "Parity status and the named `lib-jpeg` gap") |
+| `tools/rust/` | the owned Rust packer workspace (`kin-picapack`): library + `picapack` binary over the sibling `kin-lib` rlibs, byte-parity proven against the Python packer including the JPEG covers (`cargo test --locked`, `tools/rust/README.md`) |
+| `tools/picapack/picapack.py` | the Python packer — kept while `tools/picauthor/picauthor.py` imports it (retirement pending the picauthor sidecar/SQLite decision) and Pillow stays the CI decode oracle (`tools/rust/README.md`) |
 | `tools/picauthor/picauthor.py` | the SQLite master-catalog authoring path: numbered migrations, JSONL review surface, fixture-first Discogs seeder, pre-pack gates (`tools/picauthor/README.md`) |
 | `tools/picauthor/migrations/0001_initial.sql` | the frozen initial master schema: artist, work, recording, release, release_track, asset (sha256), controlled tag vocabulary, typed identifier columns |
 | `fixtures/master.sample.json` | the sample master the packer selftest packs twice |

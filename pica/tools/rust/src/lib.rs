@@ -1,6 +1,6 @@
 //! kin-picapack — the owned Rust implementation of the pica v3 packer.
 //!
-//! Ports the retired `tools/picapack/picapack.py` and `cover_ingest.py` while
+//! Ports the Python `tools/picapack/picapack.py` and `cover_ingest.py` while
 //! linking the owned `kin-lib` rlibs (`lib-json`, `lib-sha256`,
 //! `lib-deflate`, `lib-base64`, `lib-utf`, `lib-jpeg`, `lib-png`, `lib-webp`).
 //! Every pica policy rule — the fold, `pica-cover-ingest/1` admission, the

@@ -2,9 +2,11 @@
 //! contract, the refusal names, the committed corpus hashes and the
 //! crop -> box -> RGB444 goldens.
 //!
-//! The decode stage is now the owned `kin-lib` crates (`lib-jpeg`, `lib-png`,
-//! `lib-webp`) instead of Pillow. PNG and WebP decode byte-identically to the
-//! committed goldens; JPEG does not (named gap, see the tests at the bottom).
+//! The decode stage is the owned `kin-lib` crates (`lib-jpeg`, `lib-png`,
+//! `lib-webp`) instead of Pillow. All three accepted formats decode
+//! byte-identically to the committed goldens: `lib-jpeg` 0.3.0 uses the
+//! libjpeg-exact islow IDCT, fancy chroma upsampling and fixed-point YCbCr,
+//! and lifts the progressive block cap through its caller-owned scratch API.
 
 mod common;
 
@@ -27,6 +29,36 @@ const ACCEPTED: [&str; 3] = ["valid-sample.jpg", "valid-sample.png", "valid-samp
 /// The accepted formats whose decode is byte-identical to the committed
 /// goldens with the pinned `kin-lib` decoders.
 const PARITY_ACCEPTED: [&str; 2] = ["valid-sample.png", "valid-sample.webp"];
+
+/// The committed JPEG goldens (Pillow 13.0.0 / libjpeg oracle).
+const JPEG_GOLDENS: [(&str, &str); 3] = [
+    (
+        "valid-sample-jpg.rgb444-104.bin",
+        "ed5d57c25c9f05edacb04d69b4691d2f8115ac526b830435d06003804c448edc",
+    ),
+    (
+        "valid-sample-jpg.rgb444-176.bin",
+        "2c9322ab67fb7cc18cca7aeb63dec93f6d70249711bb41f9760ee93098049656",
+    ),
+    (
+        "valid-sample-jpg.rgb222-52.bin",
+        "eadce4c26c43b305f109abd51f4b2986bde05253d012191e205d14dff94adb19",
+    ),
+];
+
+/// Every vendored cover master, as committed under `fixtures/cover/`.
+const VENDORED_MASTERS: [&str; 10] = [
+    "a-love-supreme.jpg",
+    "bitches-brew.jpg",
+    "dummy.jpg",
+    "innervisions.jpg",
+    "london-calling.jpg",
+    "ok-computer.jpg",
+    "remain-in-light.jpg",
+    "rumours.jpg",
+    "the-low-end-theory.jpg",
+    "vespertine.jpg",
+];
 
 const SEED_PACK_SHA: &str = "a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b";
 
@@ -272,20 +304,17 @@ fn catalog_seed_golden_did_not_move() {
     assert_eq!(sha256_hex(&data), SEED_PACK_SHA);
 }
 
-// ---- the named lib-jpeg gap ----
+// ---- lib-jpeg 0.3.0 byte parity ----
 //
-// The committed JPEG goldens were derived with Pillow 13.0.0 (libjpeg). The
-// pinned `kin-lib` `lib-jpeg` is NOT byte-identical to libjpeg: its own
-// `tests/fixtures/PROVENANCE.md` states "integer Loeffler IDCT and
-// nearest-neighbour chroma replication, while Pillow/libjpeg uses its own
-// integer IDCT and fancy chroma upsampling" and compares with a tolerance
-// (max <= 16, mean <= 2.0). The JPEG goldens therefore cannot be reproduced
-// until a kin-lib lane closes that gap; these two tests pin the CURRENT state
-// so the moment it lands they fail and the `#[ignore]`d parity tests below are
-// enabled.
+// The committed JPEG goldens were derived with Pillow 13.0.0 (libjpeg).
+// `lib-jpeg` 0.3.0 renders the libjpeg-exact pixel path (islow IDCT, fancy
+// triangular chroma upsampling, fixed-point YCbCr) and exposes a
+// caller-owned scratch API (`decode_scratch_len` + `decode_rgb8_scratch`)
+// that lifts the progressive coefficient block budget. These tests assert
+// byte parity, not the tolerance the pre-0.3.0 crate needed.
 
 #[test]
-fn jpeg_goldens_are_the_named_lib_jpeg_gap() {
+fn jpeg_goldens_are_byte_identical_to_libjpeg() {
     let name = "valid-sample.jpg";
     let data = ingest_fixture(name);
     let (_info, rows) = decoded_rows(name);
@@ -298,25 +327,21 @@ fn jpeg_goldens_are_the_named_lib_jpeg_gap() {
         picapack::cover::cover_source_bytes(&data, 104, Some(name)).unwrap(),
         own_crop_box(&rows, 104)
     );
-    // ...but the decoded rows are lib-jpeg's, not libjpeg's, so the committed
-    // goldens differ. When this assertion starts failing, lib-jpeg reached
-    // byte parity: delete this test and un-ignore the two below.
-    for (golden_name, expected) in [
+    // ...and the decoded rows are libjpeg's, so every committed golden is
+    // reproduced byte for byte at the pinned digest.
+    for ((golden_name, pinned_sha), expected) in JPEG_GOLDENS.iter().zip([
         (format!("{stem}.rgb444-104.bin"), tile_src),
         (format!("{stem}.rgb444-176.bin"), medallion),
         (format!("{stem}.rgb222-52.bin"), panel),
-    ] {
-        assert_ne!(
-            golden(&golden_name),
-            expected,
-            "{golden_name} now matches: lib-jpeg reached byte parity with libjpeg — \
-             enable the ignored jpeg golden tests"
-        );
+    ]) {
+        assert_eq!(golden_name, &expected.0, "golden order");
+        let committed = golden(golden_name);
+        assert_eq!(committed, expected.1, "{golden_name}");
+        assert_eq!(sha256_hex(&committed), *pinned_sha, "{golden_name}");
     }
 }
 
 #[test]
-#[ignore = "named gap: lib-jpeg is not byte-identical to libjpeg (IDCT + chroma upsampling)"]
 fn accepted_jpeg_goldens_are_rederived_by_integer_arithmetic() {
     let name = "valid-sample.jpg";
     let (_info, rows) = decoded_rows(name);
@@ -324,17 +349,25 @@ fn accepted_jpeg_goldens_are_rederived_by_integer_arithmetic() {
     let tile_src = own_rgb444(&own_crop_box(&rows, 2 * TILE));
     let medallion = own_rgb444(&own_box2(&own_crop_box(&rows, 2 * MEDALLION)));
     let panel = own_panel(&tile_src, TILE);
-    for (golden_name, expected) in [
-        (format!("{stem}.rgb444-104.bin"), tile_src),
-        (format!("{stem}.rgb444-176.bin"), medallion),
-        (format!("{stem}.rgb222-52.bin"), panel),
+    for (golden_name, expected, size) in [
+        (
+            format!("{stem}.rgb444-104.bin"),
+            tile_src,
+            2 * 104 * 104usize,
+        ),
+        (
+            format!("{stem}.rgb444-176.bin"),
+            medallion,
+            2 * 176 * 176usize,
+        ),
+        (format!("{stem}.rgb222-52.bin"), panel, 52 * 52usize),
     ] {
         assert_eq!(golden(&golden_name), expected, "{golden_name}");
+        assert_eq!(expected.len(), size, "{golden_name}");
     }
 }
 
 #[test]
-#[ignore = "named gap: the ten vendored progressive 4:4:4 masters exceed lib-jpeg's MAX_FALLBACK_BLOCKS = 4096"]
 fn seeded_catalog_pack_reproduces_the_committed_pack() {
     let master = picapack::master::load_master_any(&fixture("catalog.seed.jsonl")).unwrap();
     let (image, _sections) = picapack::pack::pack_master(&master, picapack::pack::DEFAULT_BUDGET)
@@ -344,33 +377,41 @@ fn seeded_catalog_pack_reproduces_the_committed_pack() {
 }
 
 #[test]
-fn the_ten_vendored_masters_are_refused_by_the_pinned_lib_jpeg() {
+fn the_ten_vendored_masters_decode_through_the_scratch_api() {
     // Every vendored cover is a 600x600-class progressive 4:4:4 JPEG:
-    // 75 x 75 x 3 = 16,875 blocks, over lib-jpeg's MAX_FALLBACK_BLOCKS = 4096.
-    for name in [
-        "a-love-supreme.jpg",
-        "bitches-brew.jpg",
-        "dummy.jpg",
-        "innervisions.jpg",
-        "london-calling.jpg",
-        "ok-computer.jpg",
-        "remain-in-light.jpg",
-        "rumours.jpg",
-        "the-low-end-theory.jpg",
-        "vespertine.jpg",
-    ] {
+    // 75 x 75 x 3 = 16,875 blocks. The legacy two-argument `decode_rgb8` still
+    // refuses above MAX_FALLBACK_BLOCKS = 4096 by design; the caller-owned
+    // scratch API has no block budget and decodes them bit-exact.
+    for name in VENDORED_MASTERS {
         let data = read(&format!("cover/{name}"));
         assert!(data.starts_with(&[0xFF, 0xD8]), "{name} is not a JPEG");
-        let err = jpeg::decode_rgb8(&data, &mut vec![0u8; 4096 * 4096 * 3])
-            .expect_err("pinned lib-jpeg refuses the progressive 4:4:4 master");
-        assert_eq!(err, jpeg::Refusal::BufferTooSmall, "{name}");
-        // The packer surfaces it as a named ingest refusal, never as pixels.
+        let info = jpeg::info(&data).unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        assert!(info.width >= 590 && info.height >= 590, "{name}: {}x{}", info.width, info.height);
+        assert_eq!(info.components, 3, "{name}");
+        assert_eq!(info.subsampling, jpeg::SUBSAMPLING_444, "{name}");
+        // Legacy bounded path: still refused, by design.
+        let legacy = jpeg::decode_rgb8(&data, &mut vec![0u8; 4096 * 4096 * 3])
+            .expect_err("legacy decode_rgb8 keeps its progressive block budget");
+        assert_eq!(legacy, jpeg::Refusal::BufferTooSmall, "{name}");
+        // Scratch path: sized from rgb8_len + decode_scratch_len, no budget.
+        let rgb_len = jpeg::rgb8_len(&info).unwrap();
+        assert_eq!(rgb_len, info.width as usize * info.height as usize * 3, "{name}");
+        let scratch_len = jpeg::decode_scratch_len(&data).unwrap();
+        // JPEG_ENGINE.md: 136 scratch bytes per component block, 4:4:4 here.
+        let blocks = 3
+            * ((info.width as usize).div_ceil(8))
+            * ((info.height as usize).div_ceil(8));
+        assert_eq!(scratch_len, blocks * 136, "{name}");
+        let mut rgb = vec![0u8; rgb_len];
+        let mut scratch = vec![0u8; scratch_len];
+        jpeg::decode_rgb8_scratch(&data, &mut rgb, &mut scratch)
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+        // The packer's cover path uses the same scratch decode and succeeds.
         let sha = sha256_hex(&data);
-        let err = picapack::cover::cover_source(&sha, 104).unwrap_err();
-        assert!(
-            err.to_string().starts_with("COVER_DECODE_FAILED"),
-            "{name}: {err}"
-        );
+        let rows = picapack::cover::cover_source(&sha, 104)
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(rows.len(), 104, "{name}");
+        assert!(rows.iter().all(|r| r.len() == 104), "{name}");
     }
     let _ = Value::Null;
 }

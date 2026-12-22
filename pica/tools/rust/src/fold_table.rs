@@ -2,7 +2,7 @@
 //!
 //! Generated from Python 3.15 `unicodedata.normalize("NFKD", chr(cp).casefold())`
 //! (Unicode data version 17.0.0) by filtering each result to ASCII
-//! (0x00..=0x7F), matching the retired Python fold policy
+//! (0x00..=0x7F), matching the Python fold policy
 //! `unicodedata.normalize("NFKD", s.casefold()).encode("ascii", "ignore")`.
 //! KIN policy stays in Rust: the table is data only; folding, whitespace
 //! collapse and refusal rules live in `fold.rs`. ASCII code points are not
