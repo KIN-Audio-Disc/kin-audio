@@ -33,7 +33,7 @@ jobs:
       - name: Check out the pinned sibling kin-lib
         run: |
           git clone https://github.com/KIN-Audio-Disc/kin-lib.git ../kin-lib
-          git -C ../kin-lib checkout --detach 70306ed605794a612a6bb119c669acf997da970a
+          git -C ../kin-lib checkout --detach 838c89b368e9172c9ef751cabdf2e96ac67a826b
       # ../kin-lib/rust-toolchain.toml is the one declared toolchain pin for the
       # family gate (channel + targets). Entering that directory makes rustup
       # install the pinned toolchain and targets; making it the default ensures
