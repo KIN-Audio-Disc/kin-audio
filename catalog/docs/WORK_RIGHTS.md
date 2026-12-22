@@ -38,7 +38,7 @@ usual. A refusal never partially imports.
 
 The committed fixture is checked by `catalog/tests/test_work_rights.py` under
 the root CTest `catalog` entry. It is a fixture, not a second authority.
-`site-fast` (`node tools/gate.mjs` in KIN-AGENTS) has no catalog fixture row:
+`site-fast` (`node site/tools/gate.mjs`) has no catalog fixture row:
 wiring it is a KIN-AGENTS change and is reported as a gap, not silently assumed.
 The website's own `pnpm verify:fast` also reads the fixture in
 `tests/work-rights.test.mjs` without writing to any production resource.
