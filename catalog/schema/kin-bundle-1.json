@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kin-bundle/1",
+  "title": "kin-bundle/1 — canonical .kin container manifest",
+  "description": "The MANF chunk of a .kin container (ADR 0009). Canonical JSON: UTF-8, no BOM, keys sorted by UTF-8 bytes, no insignificant whitespace, integers only, duplicate keys refused, minimal escaping. Entry order equals ENTR chunk order; sha256 values are unique across entries. The unique-sha256 and canonical-JSON rules are enforced by the bundle layer because JSON Schema cannot express them.",
+  "type": "object",
+  "required": ["schema", "entries"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "kin-bundle/1"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sha256", "bytes", "role"],
+        "additionalProperties": false,
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "media_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "codec": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Open codec descriptor validated by the owning schema (kin-release-song/1 or a future codec schema)."
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

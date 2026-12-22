@@ -39,6 +39,7 @@ work-rights identity is the track pair plus its registered identifiers.
 | album / collection | the `release` object for canonical albums; `Collection` in KIN Connect is a host projection | host collections carry projected ids and an explicit pair list for playlists |
 | playlist | `kin-playlist/1` — `docs/PLAYLIST.md`, `schema/kin-playlist-1.json` | owner-scoped identity, revision, ordered `(release_id, track_no)` entries |
 | work / rights | `kin-work-rights/1` — `docs/WORK_RIGHTS.md`, `schema/kin-work-rights-1.json` | writer/PRO/IPI/share facts and master/producer ownership, keyed by the pair |
+| `.kin` bundle manifest | `kin-bundle/1` — `schema/kin-bundle-1.json`, §5 of this document | `schema` const, ordered `entries` (`sha256`, `bytes`, `role`, optional `media_type`/`path`/`codec`) |
 | catalog bytes | `pica/docs/CATALOG.md` | the frozen v3 pack wire; digest-named audio keys and content addresses (§15.1) |
 | cover master bytes | `pica-cover-ingest/1` — `pica/docs/COVER-INGEST.md`, `pica/tools/picapack/cover_ingest.py` | admission policy and refusal names for user-supplied cover bytes |
 | weaver slot | `weaver/docs/FORMAT.md` §3 | the 6-byte LE `(release_id, track_no)` projection; no catalog data |
@@ -67,6 +68,62 @@ pairs and out-of-range values.
 ## 4. Checkable form
 
 The validator `src/validate.py` checks all sibling schemas in `schema/` with
-the same named refusal vocabulary. Golden fixtures in `fixtures/golden/` are
-test data, not a second authority. `catalog/tests/` gates every contract named
-above; the root CTest entry `catalog` runs those tests.
+the same named refusal vocabulary. The schema files are:
+
+| File | `$id` |
+|---|---|
+| `schema/kin-release-song-1.json` | `kin-release-song/1` |
+| `schema/kin-playlist-1.json` | `kin-playlist/1` |
+| `schema/kin-work-rights-1.json` | `kin-work-rights/1` |
+| `schema/kin-bundle-1.json` | `kin-bundle/1` |
+
+Golden fixtures in `fixtures/golden/` are test data, not a second authority.
+`catalog/tests/` gates every contract named above; the root CTest entry
+`catalog` runs those tests.
+
+## 5. `kin-bundle/1` manifest invariants
+
+`schema/kin-bundle-1.json` is the structural authority for the `MANF` chunk of
+a `.kin` container (ADR 0009). It uses the same JSON Schema keyword subset as
+the sibling schemas and closes the root and every entry object with
+`additionalProperties: false`; `codec` is the one open object
+(`additionalProperties: true`), validated by its owning schema. The following rules are part of
+`kin-bundle/1` but **cannot be expressed in JSON Schema**, so the bundle layer
+enforces them and refuses by name:
+
+1. **Canonical JSON.** `MANF` payload is UTF-8 without a BOM, object keys are
+   sorted by UTF-8 bytes, there is no insignificant whitespace, only integer
+   numbers appear, duplicate keys are refused, and escaping is minimal.
+2. **Unique SHA-256.** `entries[i].sha256` values are unique across the whole
+   manifest (64 lowercase hex); duplicate digests are refused.
+3. **Entry order.** `entries` order equals the `ENTR` chunk order in the
+   container; each entry's `bytes` equals that `ENTR` chunk's `raw_size`.
+
+## 6. Generated bindings
+
+Bindings are generated from the schemas, never edited by hand:
+
+| Output | Generator | Authority |
+|---|---|---|
+| `generated/rust/kin_release_song.rs` | `tools/gen_bindings.py` | `schema/kin-release-song-1.json` |
+| `generated/c/kin_release_song.h` | `tools/gen_bindings.py` | `schema/kin-release-song-1.json` |
+| `generated/rust/kin_bundle.rs` | `tools/gen_bindings.py` | `schema/kin-bundle-1.json` |
+| `generated/c/kin_bundle.h` | `tools/gen_bindings.py` | `schema/kin-bundle-1.json` |
+| KIN Connect `kin-catalog.ts` block | `tools/gen_ts_types.py` | `schema/kin-release-song-1.json` |
+
+The Rust modules are `no_std`-compatible borrowed data structs plus enums for
+closed sets (codec, bits, credit role, cover art kind); the C headers carry the
+schema-id macro, constants/enums and plain structs. Regenerate and check from
+`catalog/`:
+
+```sh
+python3 tools/gen_bindings.py                  # rewrite generated/rust and generated/c
+python3 tools/gen_bindings.py --check          # byte-compare committed outputs
+python3 tools/gen_bindings.py --check --schema kin-bundle/1
+python3 tools/gen_ts_types.py --check <kin-catalog.ts>
+```
+
+`catalog/tests/test_generated_bindings.py` runs `--check` for both schemas and
+compiles every generated Rust module (`rustc --edition 2021 --crate-type lib`)
+and C header (`cc -fsyntax-only`) standalone. Both generators use only the
+Python standard library and the same schema keyword subset as `src/validate.py`.
