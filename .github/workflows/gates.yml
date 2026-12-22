@@ -22,8 +22,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # No Python and no Pillow: the pica packer and the JSONL authoring path are
-      # Rust (cargo is preinstalled on the runner) over the owned kin-lib rlibs,
-      # and every CTest row is a Rust suite or a Rust CLI golden.
+      # Rust over the owned kin-lib rlibs, and every CTest row is a Rust suite or
+      # a Rust CLI golden. Both Cargo workspaces (catalog/tools/rust and
+      # pica/tools/rust) link ../../../../kin-lib by relative path, which lands
+      # on $GITHUB_WORKSPACE/../kin-lib on the runner. A bare checkout lacks it,
+      # so Cargo cannot even load the workspace manifest. actions/checkout
+      # refuses a `path` outside $GITHUB_WORKSPACE, so git clones the pinned
+      # sibling checkout here. The commit is the pin (ADR 0005 §3: a branch is
+      # not a pin); keep it in step with the desk checkout's kin-lib.
+      - name: Check out the pinned sibling kin-lib
+        run: |
+          git clone https://github.com/KIN-Audio-Disc/kin-lib.git ../kin-lib
+          git -C ../kin-lib checkout --detach 70306ed605794a612a6bb119c669acf997da970a
+      # ../kin-lib/rust-toolchain.toml is the one declared toolchain pin for the
+      # family gate (channel + targets). Entering that directory makes rustup
+      # install the pinned toolchain and targets; making it the default ensures
+      # the cargo invocations inside kin-audio use that same pin.
+      - name: Install the pinned Rust toolchain and targets
+        run: |
+          cd ../kin-lib
+          rustup show active-toolchain
+          rustup default "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
+          rustc --version
+          cargo --version
       - name: Configure all family engines
         run: cmake --preset host-debug
       - name: Build all family engines

@@ -15,9 +15,20 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 find_program(CARGO NAMES cargo REQUIRED)
 
 # The Cargo workspace owns its target directory in tools/rust/.cargo/config.toml
-# (catalog/build/rust, ignored); these are the debug binaries its tests build.
+# (catalog/build/rust, ignored); these are the debug binaries the build target
+# below produces before any CTest row runs.
 set(KIN_CATALOG_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/kin-catalog")
 set(KIN_BUNDLE_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/kin-bundle")
+
+# ONE build authority for the CLI binaries: `cmake --build --preset host-debug`
+# builds both workspace bins here, so the CLI and Python CTest rows never rely
+# on a test runner's compile side effect (and fail closed if this did not run).
+# `catalog-rust` below still runs the full `cargo test --locked` suite.
+add_custom_target(catalog-rust-build ALL
+  COMMAND ${CARGO} build --locked --bins
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust
+  COMMENT "Building the kin-catalog and kin-bundle CLI binaries (cargo build --locked --bins)"
+  VERBATIM)
 
 # Rust workspace: unit/integration tests, CLI parity and golden fixtures.
 add_test(NAME catalog-rust

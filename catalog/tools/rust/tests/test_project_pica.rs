@@ -1,7 +1,8 @@
 //! Canonical → Pica projection tests — ports of
-//! `catalog/tests/test_project_pica.py`. The packer (`pica/tools/picapack`)
-//! is still Python (ADR 0007 next phase); the pack-wire parity tests invoke it
-//! as a subprocess exactly as the retired Python test imported it.
+//! `catalog/tests/test_project_pica.py`. The packer is the Rust `picapack`
+//! binary in `pica/tools/rust` (the retired Python packer is gone); the
+//! pack-wire parity tests invoke it as a subprocess and inspect the resulting
+//! wire bytes independently.
 
 mod common;
 
@@ -266,49 +267,91 @@ fn invalid_canonical_document_refuses() {
     assert!(error.codes.iter().any(|code| code == "CONST"), "{:?}", error.codes);
 }
 
-// ── Wire checks against the still-Python picapack ──────────────────────────
+// ── Wire checks against the Rust picapack ──────────────────────────────────
 
-fn pack_with_python(master: &J, dir: &PathBuf) -> (Vec<u8>, J) {
+fn pack_with_rust(master: &J, dir: &PathBuf) -> (Vec<u8>, J) {
     let master_path = dir.join("master.json");
-    let image_path = dir.join("master.pica");
-    let meta_path = dir.join("meta.json");
     fs::write(&master_path, compact_sorted(master)).unwrap();
-    let packer_dir = catalog_root()
+    let packer = catalog_root()
         .parent()
         .unwrap()
-        .join("pica/tools/picapack");
-    let script = r#"
-import json, sys
-sys.path.insert(0, sys.argv[4])
-import picapack
-master = json.load(open(sys.argv[1], encoding='utf-8'))
-image1, sections1 = picapack.pack_master(master)
-image2, sections2 = picapack.pack_master(master)
-meta = {
-    "pure": image1 == image2 and sections1 == sections2,
-    "art_releases": sections1.get("art_releases", 0),
-    "art_entries": picapack.art_entries(image1),
-    "record_audio": picapack.record_audio(image1),
-}
-open(sys.argv[2], "wb").write(image1)
-open(sys.argv[3], "w", encoding="utf-8").write(json.dumps(meta))
-"#;
-    let output = Command::new("python3")
-        .arg("-c")
-        .arg(script)
-        .arg(&master_path)
-        .arg(&image_path)
-        .arg(&meta_path)
-        .arg(&packer_dir)
-        .output()
-        .unwrap();
+        .join("pica/build/rust/debug/picapack");
     assert!(
-        output.status.success(),
-        "picapack helper failed: {}",
-        String::from_utf8_lossy(&output.stderr)
+        packer.is_file(),
+        "picapack binary is missing at {}; build the pica Rust workspace first",
+        packer.display()
     );
-    let image = fs::read(&image_path).unwrap();
-    let meta = parse_json_bytes(&fs::read(&meta_path).unwrap()).unwrap();
+    let mut images = Vec::new();
+    for name in ["first.pica", "second.pica"] {
+        let image_path = dir.join(name);
+        let output = Command::new(&packer)
+            .arg("pack")
+            .arg(&master_path)
+            .arg("-o")
+            .arg(&image_path)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "picapack pack failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        images.push(fs::read(&image_path).unwrap());
+    }
+    assert_eq!(images[0], images[1], "picapack pack is not pure");
+    let image = images.remove(0);
+
+    // Art section sits between the strings table and the records table.
+    let strings_off = u32_at(&image, 28) as usize;
+    let records_off = u32_at(&image, 32) as usize;
+    let mut at = strings_off + 4;
+    let strings = u32_at(&image, strings_off) as usize;
+    for _ in 0..strings {
+        let cl = u16_at(&image, at) as usize;
+        at += 2 + cl;
+        let fl = u16_at(&image, at) as usize;
+        at += 2 + fl;
+    }
+    let (art_releases, art_entries) = if at < records_off {
+        let count = u32_at(&image, at) as usize;
+        // Each art entry: release id (u32) + two 16-byte descriptors.
+        let entries = (0..count)
+            .map(|i| J::int(i64::from(u32_at(&image, at + 4 + i * 36))))
+            .collect();
+        (count as i64, J::Array(entries))
+    } else {
+        (0, J::Array(Vec::new()))
+    };
+
+    let record_audio = wire_rows(&image)
+        .iter()
+        .map(|row| {
+            let frames = audio_payloads(row, F_AUDIO)
+                .iter()
+                .map(|p| {
+                    J::Array(vec![
+                        J::int(i64::from(u16_at(p, 0))),
+                        J::int(i64::from(p[2])),
+                        J::int(i64::from(p[3])),
+                        J::int(i64::from(u32_at(p, 4))),
+                        J::int(i64::from(u32_at(p, 8))),
+                    ])
+                })
+                .collect();
+            J::Array(vec![
+                J::int(i64::from(row.0)),
+                J::int(i64::from(row.1)),
+                J::Array(frames),
+            ])
+        })
+        .collect();
+
+    let meta = J::object(vec![
+        ("pure", J::Bool(true)),
+        ("art_releases", J::int(art_releases)),
+        ("art_entries", art_entries),
+        ("record_audio", J::Array(record_audio)),
+    ]);
     (image, meta)
 }
 
@@ -370,7 +413,7 @@ fn pack_is_pure_and_wire_matches_master() {
     let before = master.clone();
 
     let dir = temp_dir("project-pack");
-    let (image, meta) = pack_with_python(&master, &dir);
+    let (image, meta) = pack_with_rust(&master, &dir);
     assert_eq!(master, before);
     assert_eq!(meta.get("pure"), Some(&J::Bool(true)));
     assert_eq!(meta.get("art_releases").and_then(J::as_i128), Some(0));
@@ -459,7 +502,7 @@ fn wav_projection_carries_bits_in_the_one_audio_frame() {
     assert_eq!(int(get(first, "audio_bits_per_sample")), 24);
 
     let dir = temp_dir("project-wav");
-    let (image, _meta) = pack_with_python(&master, &dir);
+    let (image, _meta) = pack_with_rust(&master, &dir);
     let rows = wire_rows(&image);
     let row1 = rows.iter().find(|(rid, _, _)| *rid == 1).unwrap();
     let row2 = rows.iter().find(|(rid, _, _)| *rid == 2).unwrap();

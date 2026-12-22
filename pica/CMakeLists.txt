@@ -93,6 +93,15 @@ if(PICA_BUILD_TESTS)
   set(KIN_PICAPACK_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/picapack")
   set(KIN_PICAUTHOR_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/picauthor")
 
+  # ONE build authority for the CLI binaries: `cmake --build --preset host-debug`
+  # builds both bins here, before the CLI rows need them, instead of relying on
+  # `cargo test --locked`'s compile side effect.
+  add_custom_target(pica-rust-build ALL
+    COMMAND ${CARGO} build --locked --bins
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust
+    COMMENT "Building the picapack and picauthor CLI binaries (cargo build --locked --bins)"
+    VERBATIM)
+
   # Rust workspace: unit/integration tests over kin-lib rlibs (the packer, the
   # cover-ingest contract, the JSONL authoring path, the art manifest) and the
   # committed goldens.
