@@ -14,7 +14,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from src.validate import SUPPORTED_KEYWORDS
+# The JSON Schema keyword subset the catalog schemas use (the retired Python
+# validator's table; the Rust validator in tools/rust enforces the same set).
+SUPPORTED_KEYWORDS = frozenset({
+    "$schema", "$id", "title", "description", "type", "required", "properties",
+    "additionalProperties", "enum", "const", "pattern", "minimum", "maximum",
+    "minLength", "maxLength", "items", "minItems", "maxItems", "uniqueItems",
+})
 
 CATALOG = Path(__file__).resolve().parent.parent
 GENERATOR = CATALOG / "tools" / "gen_bindings.py"
