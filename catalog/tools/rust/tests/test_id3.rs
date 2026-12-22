@@ -37,11 +37,11 @@ fn v23_fields() {
         frame_bytes("COMM", b"\x03engnote\x00hello"),
         frame_bytes("TXXX", b"\x03mood\x00nocturne"),
     ];
-    let mut raw = tag(&payloads, (2, 3), 0);
+    let mut raw = tag(&payloads, (3, 0), 0);
     let audio = b"\xff\xfb\x90\x00audio";
     raw.extend_from_slice(audio);
     let doc = parse_id3(&raw).unwrap();
-    assert_eq!(doc.version, (2, 3));
+    assert_eq!(doc.version, (3, 0));
     assert!(!doc.v1);
     assert_eq!(
         doc.frames.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
@@ -67,12 +67,12 @@ fn v24_syncsafe_frame_size() {
     payload.extend_from_slice(b"long\x00");
     payload.extend_from_slice(long_value.as_bytes());
     let raw = tag(
-        &[frame_bytes_ex("TXXX", &payload, (2, 4), None, [0, 0])],
-        (2, 4),
+        &[frame_bytes_ex("TXXX", &payload, (4, 0), None, [0, 0])],
+        (4, 0),
         0,
     );
     let doc = parse_id3(&raw).unwrap();
-    assert_eq!(doc.version, (2, 4));
+    assert_eq!(doc.version, (4, 0));
     assert_eq!(decode_text(&doc.frames[0].value, 3).unwrap(), long_value);
 }
 
@@ -80,20 +80,20 @@ fn v24_syncsafe_frame_size() {
 fn v22_frames() {
     let raw = tag(
         &[
-            frame_bytes_ex("TT2", &text_payload("Nocturnes", 0), (2, 2), None, [0, 0]),
+            frame_bytes_ex("TT2", &text_payload("Nocturnes", 0), (2, 0), None, [0, 0]),
             frame_bytes_ex(
                 "PIC",
                 b"\x00PNG\x03front\x00\x89PNG",
-                (2, 2),
+                (2, 0),
                 None,
                 [0, 0],
             ),
         ],
-        (2, 2),
+        (2, 0),
         0,
     );
     let doc = parse_id3(&raw).unwrap();
-    assert_eq!(doc.version, (2, 2));
+    assert_eq!(doc.version, (2, 0));
     assert_eq!(
         doc.frames.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(),
         vec!["TT2", "PIC"]
@@ -109,7 +109,7 @@ fn all_text_encodings() {
     let frames: Vec<Vec<u8>> = (0u8..=3)
         .map(|encoding| frame_bytes("TIT2", &text_payload(expected, encoding)))
         .collect();
-    let doc = parse_id3(&tag(&frames, (2, 3), 0)).unwrap();
+    let doc = parse_id3(&tag(&frames, (3, 0), 0)).unwrap();
     for frame in &doc.frames {
         assert_eq!(
             decode_text(&frame.value, frame.encoding).unwrap(),
@@ -144,7 +144,7 @@ fn special_payloads() {
         frame_bytes("APIC", &apic_payload),
         frame_bytes("POPM", &popm_payload),
     ];
-    let doc = parse_id3(&tag(&frames, (2, 3), 0)).unwrap();
+    let doc = parse_id3(&tag(&frames, (3, 0), 0)).unwrap();
     let (txxx, comm, apic, popm) = (&doc.frames[0], &doc.frames[1], &doc.frames[2], &doc.frames[3]);
     assert_eq!(txxx.description, "source_ref");
     assert_eq!(decode_text(&txxx.value, 3).unwrap(), "pica:core:0:1");
@@ -186,10 +186,10 @@ fn id3v1_synthetic_frames_and_stripping() {
 #[test]
 fn bad_header() {
     assert_refusal(b"ID3", "BAD_HEADER");
-    let mut second = b"ID3\x02\x03\x00".to_vec();
+    let mut second = b"ID3\x03\x00\x00".to_vec();
     second.extend_from_slice(&[0x80, 0x00, 0x00, 0x00]);
     assert_refusal(&second, "BAD_HEADER");
-    let mut third = b"ID3\x02\x03\x08".to_vec();
+    let mut third = b"ID3\x03\x00\x08".to_vec();
     third.extend_from_slice(&syncsafe(0));
     assert_refusal(&third, "BAD_HEADER");
 }
@@ -209,7 +209,7 @@ fn unsupported_flags() {
         (0x20, "experimental"),
         (0x10, "footer"),
     ] {
-        let raw = tag(&[], (2, 3), bit);
+        let raw = tag(&[], (3, 0), bit);
         let refusal = assert_refusal(&raw, "UNSUPPORTED_FLAGS");
         assert!(refusal.detail.contains(name), "detail {:?}", refusal.detail);
     }
@@ -218,11 +218,11 @@ fn unsupported_flags() {
             &[frame_bytes_ex(
                 "TIT2",
                 &text_payload("x", 3),
-                (2, 3),
+                (3, 0),
                 None,
                 [0x00, 0x80],
             )],
-            (2, 3),
+            (3, 0),
             0,
         ),
         "UNSUPPORTED_FLAGS",
@@ -232,11 +232,11 @@ fn unsupported_flags() {
             &[frame_bytes_ex(
                 "TIT2",
                 &text_payload("x", 3),
-                (2, 4),
+                (4, 0),
                 None,
                 [0x00, 0x08],
             )],
-            (2, 4),
+            (4, 0),
             0,
         ),
         "UNSUPPORTED_FLAGS",
@@ -247,18 +247,18 @@ fn unsupported_flags() {
 fn bad_frame_size() {
     assert_refusal(
         &tag(
-            &[frame_bytes_ex("TIT2", b"\x03x", (2, 3), Some(0), [0, 0])],
-            (2, 3),
+            &[frame_bytes_ex("TIT2", b"\x03x", (3, 0), Some(0), [0, 0])],
+            (3, 0),
             0,
         ),
         "BAD_FRAME_SIZE",
     );
-    let mut raw = b"ID3\x02\x04\x00".to_vec();
+    let mut raw = b"ID3\x04\x00\x00".to_vec();
     raw.extend_from_slice(&syncsafe(10));
     raw.extend_from_slice(&frame_bytes_ex(
         "TIT2",
         b"\x03x",
-        (2, 4),
+        (4, 0),
         Some(200),
         [0, 0],
     ));
@@ -268,15 +268,15 @@ fn bad_frame_size() {
 #[test]
 fn bad_text_encoding() {
     assert_refusal(
-        &tag(&[frame_bytes("TIT2", b"\x09x")], (2, 3), 0),
+        &tag(&[frame_bytes("TIT2", b"\x09x")], (3, 0), 0),
         "BAD_TEXT_ENCODING",
     );
     assert_refusal(
-        &tag(&[frame_bytes("TIT2", b"\x01x")], (2, 3), 0),
+        &tag(&[frame_bytes("TIT2", b"\x01x")], (3, 0), 0),
         "BAD_TEXT_ENCODING",
     );
     assert_refusal(
-        &tag(&[frame_bytes("TIT2", b"\x03\xff")], (2, 3), 0),
+        &tag(&[frame_bytes("TIT2", b"\x03\xff")], (3, 0), 0),
         "BAD_TEXT_ENCODING",
     );
 }
@@ -286,12 +286,12 @@ fn truncated_frame() {
     assert_refusal(
         &tag(
             &[frame_bytes("TXXX", b"\x03moodnocturne")],
-            (2, 3),
+            (3, 0),
             0,
         ),
         "TRUNCATED_FRAME",
     );
-    let mut raw = b"ID3\x02\x03\x00".to_vec();
+    let mut raw = b"ID3\x03\x00\x00".to_vec();
     raw.extend_from_slice(&syncsafe(100));
     raw.extend_from_slice(&frame_bytes("TIT2", &text_payload("x", 3)));
     assert_refusal(&raw, "TRUNCATED_FRAME");
@@ -300,11 +300,11 @@ fn truncated_frame() {
 #[test]
 fn bad_frame_id() {
     assert_refusal(
-        &tag(&[frame_bytes("tit2", &text_payload("x", 3))], (2, 3), 0),
+        &tag(&[frame_bytes("tit2", &text_payload("x", 3))], (3, 0), 0),
         "BAD_FRAME_ID",
     );
     let mut frame = b"AB\x00".to_vec();
     frame.extend_from_slice(&1u32.to_be_bytes());
     frame.extend_from_slice(b"\x00\x00x");
-    assert_refusal(&tag(&[frame], (2, 3), 0), "BAD_FRAME_ID");
+    assert_refusal(&tag(&[frame], (3, 0), 0), "BAD_FRAME_ID");
 }

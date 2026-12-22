@@ -27,7 +27,7 @@ pub fn syncsafe(size: usize) -> [u8; 4] {
 }
 
 pub fn frame_bytes(fid: &str, payload: &[u8]) -> Vec<u8> {
-    frame_bytes_ex(fid, payload, (2, 3), None, [0, 0])
+    frame_bytes_ex(fid, payload, (3, 0), None, [0, 0])
 }
 
 pub fn frame_bytes_ex(
@@ -40,12 +40,12 @@ pub fn frame_bytes_ex(
     let declared = size.unwrap_or(payload.len());
     let mut out = Vec::new();
     out.extend_from_slice(fid.as_bytes());
-    if version == (2, 2) {
+    if version == (2, 0) {
         out.push(((declared >> 16) & 0xFF) as u8);
         out.push(((declared >> 8) & 0xFF) as u8);
         out.push((declared & 0xFF) as u8);
         out.extend_from_slice(payload);
-    } else if version == (2, 4) {
+    } else if version == (4, 0) {
         out.extend_from_slice(&syncsafe(declared));
         out.extend_from_slice(&flags);
         out.extend_from_slice(payload);
@@ -73,7 +73,7 @@ pub fn tag(frames: &[Vec<u8>], version: (u8, u8), flags: u8) -> Vec<u8> {
 }
 
 pub fn tag_v23(frames: &[Vec<u8>]) -> Vec<u8> {
-    tag(frames, (2, 3), 0)
+    tag(frames, (3, 0), 0)
 }
 
 fn latin1_bytes(text: &str) -> Vec<u8> {
