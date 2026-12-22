@@ -67,7 +67,8 @@ pairs and out-of-range values.
 
 ## 4. Checkable form
 
-The validator `src/validate.py` checks all sibling schemas in `schema/` with
+The validator (`catalog/tools/rust` `kin-catalog validate`; the retired Python
+`src/validate.py`) checks all sibling schemas in `schema/` with
 the same named refusal vocabulary. The schema files are:
 
 | File | `$id` |
@@ -126,4 +127,51 @@ python3 tools/gen_ts_types.py --check <kin-catalog.ts>
 `catalog/tests/test_generated_bindings.py` runs `--check` for both schemas and
 compiles every generated Rust module (`rustc --edition 2021 --crate-type lib`)
 and C header (`cc -fsyntax-only`) standalone. Both generators use only the
-Python standard library and the same schema keyword subset as `src/validate.py`.
+Python standard library and the same schema keyword subset as the Rust
+validator.
+
+## Host tools (Rust)
+
+The catalog host tools are the Rust workspace at `catalog/tools/rust`
+(`kin-catalog` library + CLI binary), porting the retired Python runtime tools
+(`catalog/src/{fold,id3,validate,project_pica,ingest}.py`,
+`catalog/tools/{id3_import,project_pica}.py`). The schema in `schema/`, its
+authority text above and the golden fixtures are unchanged; the Rust validator
+implements the same refusal vocabulary and invariants, and `catalog/tests/`
+keeps only the sibling-contract and TS schema-drift tests, shelling validation
+to the Rust binary. Where the cited authority sections above name
+`src/validate.py` or the Python ingest/projection modules, the implementation
+is now the Rust validator/ingest/projection in `catalog/tools/rust`
+(`kin-catalog validate|ingest|project`); the contract text is unchanged.
+
+- **kin-lib path dependency.** `Cargo.toml` links the owned sibling rlibs by
+  relative path `../../../../kin-lib/crates/lib-{id3,json,sha256,base64,utf,deflate}`
+  from `catalog/tools/rust` (that is `FIRMWARE/kin-lib` beside the `kin-audio`
+  checkout; a lane worktree needs the sibling path available). Zero
+  third-party crates. `lib-id3` is used in strict ingest mode only (named
+  refusals, no lenient fallback); `lib-json` parses JSON and supplies refusal
+  names, `lib-sha256` digests the stripped audio bytes, `lib-base64` encodes
+  provenance values, `lib-utf` checks UTF-8, `lib-deflate` is linked for the
+  owned commodity set. NFKD fold policy/table, schema invariants, projection
+  and ingest stay KIN-owned Rust code (`src/fold.rs`, `src/fold_table.rs`,
+  `src/validate.rs`, `src/project.rs`, `src/ingest.rs`); there is no Python
+  bridge.
+- **Subcommands.** `kin-catalog validate <schema> <instance> [--reference ref]`;
+  `kin-catalog fold <text>`; `kin-catalog id3 parse|strip <audio> [--out file]`;
+  `kin-catalog project <canonical.json> [-o master.json] [--loss-out losses.txt]`;
+  `kin-catalog ingest <audio> --release-id N --track-no N --duration-s N
+  --channels N --sample-rate N [--allow-id3v1] [--art-json art.json]
+  [--out doc.json] [--loss-out losses.txt]`. Outputs are byte-identical to the
+  retired Python tools (sorted keys, two-space indent, UTF-8, trailing newline;
+  `OK`/`LOSS`/`REFUSAL` status lines, exit 0/1; refusals write no files).
+- **Build and test.** `cd catalog/tools/rust && cargo test --locked` (the
+  committed `Cargo.lock`; `.cargo/config.toml` puts Cargo output under
+  `catalog/build/rust`, never the tracked tree). The `catalog` CMake root
+  requires Cargo (`find_program(CARGO REQUIRED)`) and registers three CTest
+  rows: `catalog-rust` (`cargo test --locked`), `catalog-rust-cli` (CLI
+  golden parity: validate + project the canonical golden), and `catalog`
+  (Python sibling-contract + TS drift tests, with `KIN_CATALOG_BIN` pointing
+  at the built binary).
+- **Deferred.** `pica/tools/picapack` and `pica/tools/picauthor` remain Python
+  for the next ADR 0007 WP-C phase; `catalog/tools/gen_ts_types.py` stays.
+

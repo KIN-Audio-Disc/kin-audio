@@ -1,0 +1,38 @@
+# kin-catalog — the owned Rust implementation of the catalog host tools.
+#
+# One workspace at catalog/tools/rust linking the sibling kin-lib rlibs by
+# relative path (../../../../kin-lib from this directory is FIRMWARE/kin-lib
+# in the kin-audio checkout). Zero third-party crates: lib-* are the owned
+# commodity engines, and NFKD fold policy is KIN code in src/fold.rs.
+[workspace]
+resolver = "2"
+members = ["."]
+
+[package]
+name = "kin-catalog"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "kin-release-song/1 / kin-playlist/1 / kin-work-rights/1 host tools over kin-lib"
+
+[lib]
+name = "kin_catalog"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kin-catalog"
+path = "src/bin/kin-catalog.rs"
+
+[dependencies]
+lib-id3 = { path = "../../../../kin-lib/crates/lib-id3" }
+lib-json = { path = "../../../../kin-lib/crates/lib-json" }
+lib-sha256 = { path = "../../../../kin-lib/crates/lib-sha256" }
+lib-base64 = { path = "../../../../kin-lib/crates/lib-base64" }
+lib-utf = { path = "../../../../kin-lib/crates/lib-utf" }
+lib-deflate = { path = "../../../../kin-lib/crates/lib-deflate" }
+
+[workspace.package]
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false

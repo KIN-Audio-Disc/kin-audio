@@ -1,0 +1,6 @@
+# Build output goes under catalog/build/rust (ignored by the repository
+# .gitignore `build/` rule), never into the tracked source tree. Both the
+# main checkout (catalog/tools/rust -> catalog/build/rust) and a lane
+# worktree use the same relative target directory.
+[build]
+target-dir = "../../build/rust"

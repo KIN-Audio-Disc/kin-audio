@@ -1,23 +1,45 @@
 # catalog — kin-release-song/1, the language-neutral release/song authority.
 #
-# One CMake root of its own (like every engine in this repository). C has no
-# part in it: the checkable form of the contract is a dependency-free Python 3
-# validator and its golden fixture.
+# One CMake root of its own (like every engine in this repository). The
+# checkable form is the Rust host-tool workspace under tools/rust (linked
+# against the sibling kin-lib rlibs) plus its schema-drift/TS generator gate.
 cmake_minimum_required(VERSION 3.24)
 
 project(catalog LANGUAGES NONE)
 
 enable_testing()
 
-# Required, not optional: a configure without Python must fail rather than
-# silently drop the only gate this engine has.
+# Required, not optional: a configure without Python or Cargo must fail rather
+# than silently drop a gate this engine has.
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
+find_program(CARGO NAMES cargo REQUIRED)
 
+# The Cargo workspace owns its target directory in tools/rust/.cargo/config.toml
+# (catalog/build/rust, ignored); this is the debug binary its tests build.
+set(KIN_CATALOG_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/kin-catalog")
+
+# Rust workspace: unit/integration tests, CLI parity and golden fixtures.
+add_test(NAME catalog-rust
+  COMMAND ${CARGO} test --locked
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust)
+
+# CLI parity/golden row: the built binary validates and projects the committed
+# golden fixture and reports the documented losses.
+add_test(NAME catalog-rust-cli
+  COMMAND ${CMAKE_COMMAND}
+    -DBIN=${KIN_CATALOG_BIN}
+    -DSCHEMA=${CMAKE_CURRENT_SOURCE_DIR}/schema/kin-release-song-1.json
+    -DGOLDEN=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/golden/canonical-1.json
+    -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_cli.cmake)
+
+# Python sibling-contract and TS schema-drift tests. Discovery inserts tests/
+# into sys.path; KIN_CATALOG_BIN points test_sibling_contracts.py at the Rust
+# validator (the single validator authority).
 add_test(NAME catalog
   COMMAND ${Python3_EXECUTABLE} -m unittest discover -s tests -v
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-
-# Discovery inserts tests/ into sys.path, so import src.validate needs the
-# engine root explicitly on PYTHONPATH.
 set_tests_properties(catalog PROPERTIES
-  ENVIRONMENT "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR}")
+  ENVIRONMENT "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR};KIN_CATALOG_BIN=${KIN_CATALOG_BIN}"
+  DEPENDS catalog-rust)
+set_tests_properties(catalog-rust-cli PROPERTIES DEPENDS catalog-rust)

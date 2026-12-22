@@ -1,16 +1,16 @@
 # PICA_PROJECTION — canonical → Pica master → v3 wire
 
-Status: **projection only**. `docs/RELEASE_SONG.md`, the schema and
-`src/validate.py` remain the authority. `pica/`'s v3 wire carries one 12-byte
+Status: **projection only**. `docs/RELEASE_SONG.md` and the schema remain the
+authority; the validator is `kin-catalog validate` in `catalog/tools/rust`. `pica/`'s v3 wire carries one 12-byte
 `AUDIO` frame with the full codec/bits enum (`pica/docs/CATALOG.md` §7.6,
 §11.1, project pica 3.0.0); this module adds no global id, frame id, record
 core or asset manifest. The projected master keeps `format_version` 2 (the
 master JSON format); the pack header wire version is 3.
-`src/project_pica.py` reads a validated `kin-release-song/1` document and
-returns `(master, losses)`; `tools/project_pica.py` is its CLI.
+`catalog/tools/rust/src/project.rs` reads a validated `kin-release-song/1`
+document and returns `(master, losses)`; `kin-catalog project` is its CLI.
 
-The master is validated first with `src.validate.validate`. Any named refusal
-raises `ProjectionRefusal` (message: the joined `CODE <json-path>: <detail>`
+The master is validated first with the Rust validator in `kin-catalog`. Any named refusal
+raises a projection refusal (message: the joined `CODE <json-path>: <detail>`
 strings; `.codes` carries the unique codes) and nothing is projected.
 
 ## Exact field mapping
@@ -83,7 +83,7 @@ the frozen wire. A collision is a refusal, not a loss.
 
 The canonical pair survives the Pica hop unchanged: canonical `(release_id,
 track_no)` → master `(album_id, track_no)` → pica record core offsets 18 and
-12 (`pica/docs/CATALOG.md` §6). `tests/test_project_pica.py` parses those core
+12 (`pica/docs/CATALOG.md` §6). `catalog/tools/rust/tests/test_project_pica.rs` parses those core
 fields from the packed bytes and asserts equality with the canonical doc.
 
 KIN Connect consumes the canonical document directly through
@@ -103,11 +103,11 @@ RNG or mutation of the master. Tests call `picapack.pack_master(master)` twice
 and compare pack bytes.
 
 ```sh
-python3 tools/project_pica.py CANONICAL.json [-o master.json] [--loss-out losses.txt]
+kin-catalog project CANONICAL.json [-o master.json] [--loss-out losses.txt]
 ```
 
 `stdout` is `OK <canonical-path>` followed by `LOSS <code>` lines, or
 `REFUSAL <canonical-path>: <codes>` on failure (exit 1). JSON is sorted,
 indented two spaces, UTF-8 and newline-terminated; a refusal writes no file.
 Without `-o` no master file is written (the run only reports status/losses),
-matching `tools/id3_import.py`.
+matching `kin-catalog ingest`.

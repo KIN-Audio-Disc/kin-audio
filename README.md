@@ -18,10 +18,15 @@ sound card or operating system.
   allocation-free queue: entries are 6 bytes, capacity is 64 at compile time, the
   caller-owned store is 460 bytes, and save/load uses a versioned image over a caller
   buffer. [weaver/docs/FORMAT.md](weaver/docs/FORMAT.md) is the frozen v1 wire contract.
-- **Build and read catalogues.** [pica](pica/README.md) defines the v2 catalog format;
+- **Build and read catalogues.** [pica](pica/README.md) defines the v3 catalog format;
   `tools/picapack` packs a master into byte-identical images and `tools/picauthor`
   authors the SQLite master. [catalog](catalog/docs/AUTHORITY.md) owns schema, work
-  rights and playlists.
+  rights and playlists; its host tools (`validate`, `fold`, `id3`, `ingest`,
+  `project`) are the Rust `kin-catalog` workspace at
+  [catalog/tools/rust](catalog/tools/rust/README.md), linking the owned sibling
+  `kin-lib` rlibs (`lib-id3`, `lib-json`, `lib-sha256`, `lib-base64`, `lib-utf`,
+  `lib-deflate`) by relative path. `pica/tools/picapack` and `picauthor` remain
+  Python for the next phase.
 - **Read the design before it ships.** [luscinia](luscinia/README.md) is a
   specification-only synthesizer engine at the migration commit: its source is
   preserved, but it has no CMake root and is not in the build gate.
@@ -35,13 +40,31 @@ consumes the queue and catalogue through pinned artefacts. Display work is in
 
 ## Quick start
 
-Requires CMake 3.24 or newer and Ninja. From the repository root:
+Requires CMake 3.24 or newer, Ninja, Python 3 and Cargo (for the catalog Rust
+host tools). From the repository root:
 
 ```sh
 cmake --preset host-debug
 cmake --build --preset host-debug
 ctest --preset host-tests --output-on-failure --no-tests=error
 ```
+
+Catalog host tools (Rust workspace at `catalog/tools/rust`, zero third-party
+crates; depends on `../../../../kin-lib/crates/lib-*`, i.e. a sibling
+`kin-lib` checkout beside `kin-audio`):
+
+```sh
+cd catalog/tools/rust
+cargo test --locked
+cargo run --locked -- validate ../../schema/kin-release-song-1.json \
+  ../../fixtures/golden/canonical-1.json
+cargo run --locked -- project ../../fixtures/golden/canonical-1.json \
+  -o /tmp/master.json --loss-out /tmp/losses.txt
+```
+
+Cargo output goes under `catalog/build/rust`; the `catalog` CTest root requires
+Cargo and runs `catalog-rust` (`cargo test --locked`), `catalog-rust-cli` (CLI
+golden parity) and `catalog` (sibling-contract/TS drift tests).
 
 ## Proof
 
@@ -60,7 +83,8 @@ fails a suite that ran nothing, and a stale engine list fails configuration.
   frozen in `weaver/docs/FORMAT.md`.
 - `pica/` — catalog reader and deterministic packers under `pica/tools/`.
 - `catalog/` — schema, work rights and playlists; `catalog/docs/AUTHORITY.md`
-  names one authority per noun in the track/album/playlist model.
+  names one authority per noun in the track/album/playlist model. Host tools in
+  `catalog/tools/rust` (`kin-catalog`) are Rust over the owned `kin-lib` rlibs.
 - `luscinia/` — specification and architecture doc only; no build target.
 
 Each engine keeps its own CMake root, presets and build tree. A consumer pins an

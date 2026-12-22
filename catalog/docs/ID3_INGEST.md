@@ -1,12 +1,13 @@
 # ID3 ingestion — `kin-release-song/1`
 
-Phase 2 is host-side and dependency-free: stdlib only, no mutagen/jsonschema/Pillow
-and no pip install. Pica is still only a projection; the v3 wire
+Phase 2 is host-side: the Rust `kin-catalog` host tools in `catalog/tools/rust`
+(zero third-party crates over the owned `kin-lib` rlibs; no mutagen/jsonschema/Pillow
+and no pip install). Pica is still only a projection; the v3 wire
 (`pica/docs/CATALOG.md` §7.6, §11.1, project pica 3.0.0) carries one 12-byte
 `AUDIO` frame with the full codec/bits enum. The authority is
-`docs/RELEASE_SONG.md`, the schema and `src/validate.py`.
+`docs/RELEASE_SONG.md`, the schema and the Rust validator (`kin-catalog validate`).
 
-**Codec normalisation stays MP3 here.** `src/ingest.py` emits
+**Codec normalisation stays MP3 here.** `kin-catalog ingest` emits
 `codec: "MP3"` and the `.mp3` key for every ID3 audio file it imports; the
 canonical schema accepts the full codec/key set and `bits_per_sample` for
 documents authored outside this importer, but widening ingest's format
@@ -14,7 +15,7 @@ detection/normalisation is host-tool work (ADR 0007 WP-C/WP-E), not this
 change. `bits_per_sample` is omitted on ingest output because MP3's only
 legal width is 16 and the AUDIO frame reads it as 16.
 
-## Parser scope (`catalog/src/id3.py`)
+## Parser scope (`lib-id3` strict mode via `catalog/tools/rust`)
 
 `parse_id3(data) -> Id3Document` reads at most one leading ID3v2 tag
 (`version = (2,2)/(2,3)/(2,4)`, `(0,0)` when absent) and one trailing ID3v1
@@ -47,7 +48,7 @@ text frames `VTI2`, `VTP1`, `VALB`, `VYER`, `VCOM`, `VTRK`, `VGEN` and set
 
 Nothing is silently repaired: no de-unsynchronisation, no extended-header skip.
 
-## Mapping and losses (`catalog/src/ingest.py`)
+## Mapping and losses (`catalog/tools/rust/src/ingest.rs`)
 
 `ingest(data, *, release_id, track_no, duration_s, channels, sample_rate_hz,
 allow_v1=False, cover_art_json=None) -> (doc, losses)`. Identity is only the
@@ -90,10 +91,10 @@ otherwise `IngestRefusal` carries the named validator refusals.
 | `UNMAPPED_TXXX` | TXXX description folds to empty (no custom row) |
 | `AMBIGUOUS_TRACK_KEY` | TRCK/v1 track byte present; never used as identity |
 
-## CLI (`catalog/tools/id3_import.py`)
+## CLI (`catalog/tools/rust` — `kin-catalog ingest`)
 
 ```
-python3 tools/id3_import.py AUDIO --release-id 1030 --track-no 1 \
+kin-catalog ingest AUDIO --release-id 1030 --track-no 1 \
   --duration-s 223 --channels 2 --sample-rate 44100 \
   [--allow-id3v1] [--art-json art.json] \
   [--out doc.json] [--loss-out losses.txt]
@@ -104,7 +105,7 @@ Stdout is `OK <path>` followed by one `LOSS <code>` line per loss, or
 files. `--out` uses `sort_keys=True`, `indent=2`, UTF-8 and a trailing newline,
 so repeated runs are byte-identical.
 
-Text folding lives in `src/fold.py`: `NFKD → ascii-ignore → collapse
+Text folding lives in `catalog/tools/rust/src/fold.rs` (with the generated NFKD table): `NFKD → ascii-ignore → collapse
 whitespace`, with the canon's case preserved. Pica's `fold()` additionally
 casefolds (lowercases); the canonical golden fixture and the pinned pairs
 (`Ada Étoile`→`Ada Etoile`, `Björk`→`Bjork`) require case-preserving folds, so
