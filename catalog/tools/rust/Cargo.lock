@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "kin-bundle"
+version = "0.1.0"
+dependencies = [
+ "lib-deflate",
+ "lib-json",
+ "lib-kinfile",
+ "lib-sha256",
+ "lib-utf",
+]
+
+[[package]]
 name = "kin-catalog"
 version = "0.1.0"
 dependencies = [
@@ -29,6 +40,14 @@ version = "0.1.0"
 [[package]]
 name = "lib-json"
 version = "0.1.0"
+
+[[package]]
+name = "lib-kinfile"
+version = "0.1.0"
+dependencies = [
+ "lib-deflate",
+ "lib-sha256",
+]
 
 [[package]]
 name = "lib-sha256"

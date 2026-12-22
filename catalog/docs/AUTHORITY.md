@@ -175,3 +175,67 @@ is now the Rust validator/ingest/projection in `catalog/tools/rust`
 - **Deferred.** `pica/tools/picapack` and `pica/tools/picauthor` remain Python
   for the next ADR 0007 WP-C phase; `catalog/tools/gen_ts_types.py` stays.
 
+## Bundle tool
+
+`catalog/tools/rust/kin-bundle` is the `.kin` bundle tool (ADR 0009 migration
+step 3): a Rust binary crate in the same workspace, over `lib-kinfile`,
+`lib-sha256`, `lib-json`, `lib-utf` and `lib-deflate` (zero third-party crates).
+It includes `generated/rust/kin_bundle.rs` for `SCHEMA_ID`; it adds no schema
+and does not change `kin-catalog`.
+
+Commands:
+
+```
+kin-bundle pack <dir> -o <out.kin> [--no-compress]
+kin-bundle unpack <file.kin> -d <dir>
+kin-bundle inspect <file.kin> [--json] [--verify]
+kin-bundle verify <file.kin>
+```
+
+- **pack.** Walks the share-bundle directory's regular files (`manifest.json`,
+  `catalog.pica`, `catalog.assets.json`, `audio.index`, `audio/*`, `art/*`,
+  `user.delta.json`, and any other regular file) in sorted relative-path byte
+  order and writes a deterministic `.kin` v1 file: `MANF` is the canonical
+  `kin-bundle/1` JSON manifest (§5) with entries in `ENTR` order and unique
+  SHA-256; `ENTR` chunks follow in manifest order (raw DEFLATE by default,
+  `--no-compress` stores); `INDX` is written last sorted by SHA-256. `path` is
+  the bundle-relative path; role mapping is `catalog.pica` -> `pica`,
+  `catalog.assets.json`/`audio.index`/`manifest.json` -> `meta`,
+  `user.delta.json` -> `user`, `audio/*` -> `audio`, `art/*` -> `art`, other
+  regular files -> `meta`; `media_type` comes from the extension where known
+  (`.json`, `.pica`, `.rgb444`, audio extensions, `.txt`, `.bin`) and is
+  omitted otherwise; `codec` is left to the owning schema. When `manifest.json`
+  is present it must be valid JSON with `schema` `"kin-share-bundle/1"`
+  (`SHARE_MANIFEST_JSON`/`SHARE_MANIFEST_SCHEMA`), and its bytes are stored
+  verbatim as a `meta` entry — the share manifest stays the authority and the
+  full SHARE-BUNDLE §2 validator remains `KIN-AGENTS/tools/validate-share-bundle.mjs`.
+- **unpack.** Verifies the envelope, reads `MANF` and validates it against
+  §5 (`MANIFEST_*`, `DUPLICATE_SHA256`, `MANIFEST_ENTRY_COUNT`,
+  `MANIFEST_BYTES_MISMATCH`, `MANIFEST_ENTRY_ORDER`), validates `INDX` when
+  present, reads and checks every entry CRC-32 (`CHECKSUM`) and SHA-256
+  (`ENTRY_HASH`), then writes each entry to its manifest `path`. Missing paths
+  (`MISSING_PATH`), absolute/`..`/`.`/empty/backslash paths (`PATH_TRAVERSAL`),
+  duplicate paths (`DUPLICATE_PATH`), file/directory prefix conflicts
+  (`PATH_CONFLICT`) and unexpected existing files/directories in the output
+  directory (`UNEXPECTED_FILE`) are named refusals; no file is written before
+  verification passes. Extracting and repacking the same tree is byte-identical
+  to the original pack.
+- **inspect.** Prints header info, the verbatim manifest bytes (canonical
+  JSON), parsed entries and the `INDX` table (sha256/offset/raw_size/
+  stored_size/crc32/flags) using the lib-kinfile source/index APIs without
+  reading `ENTR` payloads; `--json` emits one canonical JSON document and
+  `--verify` additionally checks every entry's CRC-32 and SHA-256.
+- **verify.** Full envelope + index + manifest + entry CRC-32/SHA-256
+  verification; exit 0 with `OK ...`, exit 1 with a named refusal
+  (`REFUSAL <file>: <CODE>...`). Container refusal names are lib-kinfile's
+  (`BAD_MAGIC`, `UNSUPPORTED_VERSION`, `TRUNCATED`, `TRAILING_DATA`, `CHECKSUM`,
+  `BAD_CHUNK`, `UNKNOWN_CRITICAL`, `MISSING_MANIFEST`, `DUPLICATE_MANIFEST`,
+  `BAD_ORDER`, `BAD_INDEX`, `ENTRY_NOT_FOUND`, `ENTRY_HASH`, `BAD_DEFLATE`,
+  `LIMIT`, `BUFFER_TOO_SMALL`, `SCRATCH_TOO_SMALL`, `INVALID_ARGUMENT`).
+- **Checkable form.** `catalog/tools/rust/kin-bundle/tests/bundle_tests.rs`
+  (round-trip byte identity, determinism, tampered CRC/hash, path traversal,
+  duplicate paths, unsorted/duplicate-key/duplicate-sha manifests, inspect
+  without payload reads) and the CTest row `bundle-tool-cli` in
+  `catalog/CMakeLists.txt` over the committed fixture
+  `catalog/tools/rust/kin-bundle/tests/fixtures/sample-bundle/`.
+

@@ -1,0 +1,28 @@
+# kin-bundle — the `.kin` bundle tool (ADR 0009 migration step 3).
+#
+# Packs a share-bundle directory into one `.kin` v1 container, unpacks it
+# byte-identically, and inspects/verifies it without reading payloads. Built
+# over the owned kin-lib rlibs (`lib-kinfile`, `lib-sha256`, `lib-json`,
+# `lib-utf`, `lib-deflate`); zero third-party crates.
+[package]
+name = "kin-bundle"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "`.kin` bundle tool: pack/unpack/inspect/verify a kin-bundle/1 share bundle"
+
+[lib]
+name = "kin_bundle"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kin-bundle"
+path = "src/main.rs"
+
+[dependencies]
+lib-kinfile = { path = "../../../../../kin-lib/crates/lib-kinfile" }
+lib-sha256 = { path = "../../../../../kin-lib/crates/lib-sha256" }
+lib-json = { path = "../../../../../kin-lib/crates/lib-json" }
+lib-utf = { path = "../../../../../kin-lib/crates/lib-utf" }
+lib-deflate = { path = "../../../../../kin-lib/crates/lib-deflate" }

@@ -15,8 +15,9 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 find_program(CARGO NAMES cargo REQUIRED)
 
 # The Cargo workspace owns its target directory in tools/rust/.cargo/config.toml
-# (catalog/build/rust, ignored); this is the debug binary its tests build.
+# (catalog/build/rust, ignored); these are the debug binaries its tests build.
 set(KIN_CATALOG_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/kin-catalog")
+set(KIN_BUNDLE_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/kin-bundle")
 
 # Rust workspace: unit/integration tests, CLI parity and golden fixtures.
 add_test(NAME catalog-rust
@@ -33,6 +34,15 @@ add_test(NAME catalog-rust-cli
     -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_cli.cmake)
 
+# `.kin` bundle tool row: pack/unpack/inspect/verify the committed sample
+# share bundle and assert byte-identical, deterministic round-trips.
+add_test(NAME bundle-tool-cli
+  COMMAND ${CMAKE_COMMAND}
+    -DBIN=${KIN_BUNDLE_BIN}
+    -DBUNDLE=${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/kin-bundle/tests/fixtures/sample-bundle
+    -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_bundle.cmake)
+
 # Python sibling-contract and TS schema-drift tests. Discovery inserts tests/
 # into sys.path; KIN_CATALOG_BIN points test_sibling_contracts.py at the Rust
 # validator (the single validator authority).
@@ -43,3 +53,4 @@ set_tests_properties(catalog PROPERTIES
   ENVIRONMENT "PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR};KIN_CATALOG_BIN=${KIN_CATALOG_BIN}"
   DEPENDS catalog-rust)
 set_tests_properties(catalog-rust-cli PROPERTIES DEPENDS catalog-rust)
+set_tests_properties(bundle-tool-cli PROPERTIES DEPENDS catalog-rust)

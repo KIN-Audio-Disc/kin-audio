@@ -6,7 +6,8 @@
 # commodity engines, and NFKD fold policy is KIN code in src/fold.rs.
 [workspace]
 resolver = "2"
-members = ["."]
+members = [".", "kin-bundle"]
+default-members = [".", "kin-bundle"]
 
 [package]
 name = "kin-catalog"
