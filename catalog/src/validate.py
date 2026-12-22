@@ -19,11 +19,11 @@ _ASCII_FOLD = "^[ -~]+$"
 _JSON_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*\Z")
 
-# ADR 0007 §2 / pica/docs/CATALOG.md §7.7: the extension a codec's asset key
-# uses and the legal output bit depths. MP3 is 16-bit output (the legacy
-# AUDIO fallback also reads it as 16); WAV PCM 8/16/24/32; FLAC 8/16/24;
-# Vorbis is lib-vorbis's i16 profile and ALAC 16/24/32; AAC/Opus are reserved
-# wire values pending their crates (16-bit output).
+# pica/docs/CATALOG.md §7.6, §11.1 (project pica 3.0.0): the extension a
+# codec's asset key uses and the legal output bit depths. MP3 is 16-bit
+# output; WAV PCM 8/16/24/32; FLAC 8/16/24; Vorbis is lib-vorbis's i16
+# profile and ALAC 16/24/32; AAC/Opus are reserved wire values pending their
+# crates (16-bit output).
 _AUDIO_EXT_BY_CODEC = {
     "MP3": "mp3",
     "WAV": "wav",

@@ -1,9 +1,11 @@
-# PICA_PROJECTION — canonical → Pica v2 master
+# PICA_PROJECTION — canonical → Pica master → v3 wire
 
 Status: **projection only**. `docs/RELEASE_SONG.md`, the schema and
-`src/validate.py` remain the authority. `pica/`'s v2 wire gains only the
-additive `AUDIO2` amendment (`pica/docs/CATALOG.md` §7.7, §11.1, ADR 0007
-§2); this module adds no global id, frame id, record core or asset manifest.
+`src/validate.py` remain the authority. `pica/`'s v3 wire carries one 12-byte
+`AUDIO` frame with the full codec/bits enum (`pica/docs/CATALOG.md` §7.6,
+§11.1, project pica 3.0.0); this module adds no global id, frame id, record
+core or asset manifest. The projected master keeps `format_version` 2 (the
+master JSON format); the pack header wire version is 3.
 `src/project_pica.py` reads a validated `kin-release-song/1` document and
 returns `(master, losses)`; `tools/project_pica.py` is its CLI.
 
@@ -15,7 +17,7 @@ strings; `.codes` carries the unique codes) and nothing is projected.
 
 | Pica master field | Canonical source |
 |---|---|
-| `format_version` | const `2` |
+| `format_version` | const `2` (master JSON format; the pack header wire version is `3`) |
 | `vocabulary` | sorted unique `songs[*].tags` |
 | `roles` | `["PRODUCER", "WRITER"]`; no other role has a wire slot |
 | `releases[*].id` / `.title` | `release.release_id` / `release.title.canon` |
@@ -42,13 +44,14 @@ packer use the only legal MP3 output width (16); every non-MP3 codec carries
 record: release art lives in the pack's release art section, not in a record
 frame.
 
-Packer emission follows ADR 0007 §2: MP3 records carry `AUDIO` (old-reader
-compatibility) **and** `AUDIO2` when the asset id is non-zero; `NONE` records
-carry `AUDIO` only; non-MP3 records carry **only** `AUDIO2`, so a pre-000B
-reader skips the unknown frame by size and reads the record as having no
-audio (safe refusal, never a wrong decode).
+Packer emission follows the single-frame v3 contract: every record carries
+exactly one 12-byte `AUDIO` frame. `NONE` records carry codec `0` with all
+zero fields; codecs `1..7` carry codec, channels, `bits_per_sample`, sample
+rate and the asset id (which must be non-zero and equal to the core's
+`audio_asset`). All codecs use the same frame; there is no second audio
+frame and no legacy fallback.
 
-A `USER` credit has no v2 credit role. It becomes
+A `USER` credit has no wire credit role. It becomes
 `custom["credit:" + role_name.fold] = name.canon` and reports
 `UNMAPPED_CREDIT_ROLE`; the canon name is never case-folded or guessed. If
 that projected custom name is already present — from a canonical `custom` row
@@ -71,7 +74,7 @@ Losses are unique names in deterministic order (release before songs):
   hash; the packer additionally needs the vendored RGB444 source image for
   that hash. No image bytes are invented or generated here.
 - `UNMAPPED_CREDIT_ROLE` — a USER credit was projected into `custom`, not a
-  v2 `CREDIT` frame.
+  `CREDIT` frame.
 
 Both are reported to the caller and written by `--loss-out`; neither changes
 the frozen wire. A collision is a refusal, not a loss.

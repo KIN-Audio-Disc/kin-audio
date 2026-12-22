@@ -91,7 +91,7 @@ static void build_image(void) {
   uint32_t i;
 
   putn(&at, "PICA", 4);
-  put16(&at, 2);
+  put16(&at, 3);
   put16(&at, 48);
   put16(&at, 1); /* vocab_count */
   put16(&at, 2); /* role_count */

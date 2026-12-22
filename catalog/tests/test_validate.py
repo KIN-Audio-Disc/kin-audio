@@ -115,8 +115,9 @@ class ValidateGoldenTest(unittest.TestCase):
         self.assert_refusal(doc, "AUDIO_KEY_MISMATCH")
 
     def test_new_audio_codecs_and_extensions(self):
-        # ADR 0007 §2: every codec value and its asset-key extension is
-        # accepted, with its legal bits_per_sample when the field is present.
+        # CATALOG.md §7.6 (v3 AUDIO frame): every codec value and its
+        # asset-key extension is accepted, with its legal bits_per_sample
+        # when the field is present.
         legal = {
             "MP3": ("mp3", 16),
             "WAV": ("wav", 24),

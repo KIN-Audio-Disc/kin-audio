@@ -44,7 +44,7 @@ TOOLS = os.path.dirname(PACKER)
 FIXTURES = os.path.normpath(os.path.join(ROOT, "fixtures", "cover-ingest"))
 SEED_PACK = os.path.normpath(os.path.join(ROOT, "fixtures", "catalog.seed.pack"))
 SEED_PACK_SHA = (
-    "a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9"
+    "a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b"
 )
 TILE, MEDALLION = 52, 176
 

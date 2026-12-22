@@ -30,26 +30,26 @@ tooling detail rule a design decision. See
 | vocabulary | 209 |
 | roles | 18 |
 | strings | 1,519 |
-| records + frames | 1,290 |
+| records + frames | 1,150 |
 | **art** | **673,964** (table 364 + 10 x (176x176 + 52x52) at RGB444 = 673,600 of pixels) |
-| **total** | **677,048** |
+| **total** | **676,908** |
 
 **Audio is not in that table and never will be.** The ten audio assets are
 referenced by content address — `audio/<sha256>.mp3`, the same key on the
 board's eMMC and in R2 — **56.7 MB in total**, and the image pays 30 bytes per
-MP3 record for the `AUDIO` (14 B) + `AUDIO2` (16 B) frames that name the id
-(`docs/CATALOG.md` §7.6–§7.7). A
+record for the one 12-byte `AUDIO` frame (16 B on the wire) that names the id
+(`docs/CATALOG.md` §7.6). A
 format that inlined the audio would be paying block-storage prices for the
 MRAM application window; this one cannot.
 
-Against gigabytes of block storage 677,048 B is a rounding error: 0.07% of a
+Against gigabytes of block storage 676,908 B is a rounding error: 0.07% of a
 1 GB eMMC. The image also **fits** the optional inline-into-firmware window,
 which it did not before the catalog became ten songs:
 
 ```
-  677,048 B pack
+  676,908 B pack
 1,179,648 B APP_MAX_SIZE
-  502,600 B free (42.6% of the window) -> `--budget 1179648 pack` exits 0
+  502,740 B free (42.6% of the window) -> `--budget 1179648 pack` exits 0
 ```
 
 Inlining stays **opt-in even though it now fits**: the window is the LAST of
@@ -60,7 +60,7 @@ it is checked from both sides:
 runs the fitting pack (exit 0, byte-identical to the shipped image, so
 `--budget` is a transport choice and never a repack) and then a budget one
 byte short, which must still exit 1 and print the pack's size;
-`::test_shipped_image_size_and_storage_budget` pins 677,048 and 1,179,648, so
+`::test_shipped_image_size_and_storage_budget` pins 676,908 and 1,179,648, so
 neither the pack nor the window can move without a test saying which did.
 
 ## 3. Destination

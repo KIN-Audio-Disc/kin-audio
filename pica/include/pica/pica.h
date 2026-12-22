@@ -1,9 +1,10 @@
-/* pica.h — music-catalog format v2 (project pica 2.1.0): fixed core +
+/* pica.h — music-catalog format v3 (project pica 3.0.0): fixed core +
  * skippable ID3-style frames.
  *
  * Frozen wire: pica/docs/CATALOG.md. This header is the reader contract.
- * Project version 2.1.0 is the minor AUDIO2 amendment; the header's wire
- * version stays 2 so old v2 readers still open new images and skip 0x000B.
+ * Project version 3.0.0 is the breaking v3 amendment: one 12-byte AUDIO
+ * frame (0x000A) carries the full decoder parameter set, the header wire
+ * version is 3, and v2 images are refused (PICA_ERR_VERSION).
  *
  * The reader is integer-only, allocation-free and clock-free: every output is
  * written into a caller-owned struct or a caller-supplied buffer. It touches
@@ -32,7 +33,7 @@ extern "C" {
 #define PICA_MAGIC2 ((uint8_t)'C')
 #define PICA_MAGIC3 ((uint8_t)'A')
 
-#define PICA_VERSION ((uint16_t)2)
+#define PICA_VERSION ((uint16_t)3)
 #define PICA_HEADER_SIZE ((uint16_t)48)
 #define PICA_CORE_SIZE ((uint16_t)36)
 
@@ -50,10 +51,8 @@ extern "C" {
  * The id stays BURNED: reusing it would make a pre-retirement reader read an
  * AUDIO payload as a thumbnail. AUDIO takes the next free id instead. */
 #define PICA_FRAME_AUDIO    ((uint16_t)0x000A)
-/* AUDIO2 (CATALOG.md §7.7, §11.1) — additive decoder parameters: u16 codec,
- * u8 channels, u8 bits_per_sample, u32 sample_rate, u32 asset; 12-byte
- * payload, 16 bytes on the wire. Prefer it over AUDIO when both are present. */
-#define PICA_FRAME_AUDIO2   ((uint16_t)0x000B)
+/* The second audio-frame id proposed by the withdrawn additive draft is not
+ * registered and stays burned; no reader accepts it. */
 
 /* Ids 0x8000..0xFFFF are user-defined (CATALOG.md §7.1). */
 #define PICA_FRAME_USER_MIN ((uint16_t)0x8000)
@@ -85,24 +84,24 @@ extern "C" {
 #define PICA_ART_DESC_SIZE  ((uint32_t)16)
 #define PICA_ART_ENTRY_SIZE ((uint32_t)36)
 
-/* ---- audio (authority: CATALOG.md §7.6-§7.7, §11, §11.1, §14) ----
+/* ---- audio (authority: CATALOG.md §7.6, §11.1, §14) ----
  *
  * The core carries an audio asset id and nothing else (§6), so a record alone
- * cannot tell a decoder how to interpret those bytes. AUDIO (0x000A) carries
- * codec, channel count and sample rate; AUDIO2 (0x000B) adds bits_per_sample
- * and the full codec enum, and is preferred when present.
+ * cannot tell a decoder how to interpret those bytes. AUDIO (0x000A) is the
+ * one frame that carries the full decoder parameter set: codec, channel
+ * count, bits_per_sample, sample rate and the asset id it describes.
  *
- * AUDIO (0x000A) is FROZEN at two codec values: `0` = NONE (this record
- * states no audio metadata) and `1` = MP3. AUDIO2 uses the full codec enum
- * 1..7: MP3, WAV PCM, FLAC, AAC, Opus, Vorbis, ALAC (4..7 are reserved wire
- * values until their crates land; a reader still validates their shape).
+ * The codec enum is 0..7: `0` = NONE (this record states no audio metadata),
+ * `1` = MP3, `2` = WAV PCM, `3` = FLAC, `4` = AAC, `5` = Opus, `6` = Vorbis,
+ * `7` = ALAC. Values 4..7 are reserved wire values until their crates land;
+ * a reader still validates their shape (range and legal bits_per_sample).
  *
  * Sample rate is a bare Hz count, NEVER kHz: 44100 means 44100. It is a u32
  * rather than a u24 for two reasons — every field after a u24 would sit at an
- * odd offset for a saving of 1 byte per record (213 B over the shipped
+ * odd offset for a saving of 1 byte per record (10 B over the shipped
  * catalog), and u32 is the width V1's `kin_slot_t.sample_rate` and the
  * engine's `NOCTILIO_MAX_SAMPLE_RATE` (192000) already use. */
-#define PICA_AUDIO_CODEC_NONE   ((uint8_t)0) /* AUDIO only: no audio metadata */
+#define PICA_AUDIO_CODEC_NONE   ((uint8_t)0) /* no audio metadata at all */
 #define PICA_AUDIO_CODEC_MP3    ((uint8_t)1) /* MPEG-1/2 Layer III */
 #define PICA_AUDIO_CODEC_WAV    ((uint8_t)2) /* WAV PCM */
 #define PICA_AUDIO_CODEC_FLAC   ((uint8_t)3) /* FLAC */
@@ -117,19 +116,15 @@ extern "C" {
 #define PICA_AUDIO_CHANNELS_STEREO  ((uint8_t)2)
 #define PICA_AUDIO_CHANNELS_MAX     ((uint8_t)2)
 
-/* Payload (§7.6): codec u8, channels u8, sample_rate u32, asset u32. */
-#define PICA_AUDIO_PAYLOAD_SIZE ((uint16_t)10)
-#define PICA_AUDIO_FRAME_SIZE   ((uint16_t)14) /* 4-byte frame header + above */
+/* Payload (§7.6): codec u16 LE, channels u8, bits_per_sample u8,
+ * sample_rate u32, asset u32. */
+#define PICA_AUDIO_PAYLOAD_SIZE ((uint16_t)12)
+#define PICA_AUDIO_FRAME_SIZE   ((uint16_t)16) /* 4-byte frame header + above */
 
-/* Payload (§7.7): codec u16, channels u8, bits_per_sample u8, sample_rate
- * u32, asset u32. */
-#define PICA_AUDIO2_PAYLOAD_SIZE ((uint16_t)12)
-#define PICA_AUDIO2_FRAME_SIZE   ((uint16_t)16) /* 4-byte frame header + above */
-
-/* Bits-per-sample legal for each codec (§7.7). MP3 decodes to 16-bit output;
+/* Bits-per-sample legal for each codec (§7.6). MP3 decodes to 16-bit output;
  * WAV PCM 8/16/24/32; FLAC 8/16/24; Vorbis is the lib-vorbis i16 profile and
  * ALAC 16/24/32; AAC/Opus are reserved values pending their crates. */
-#define PICA_AUDIO2_BITS_MP3  ((uint8_t)16)
+#define PICA_AUDIO_BITS_MP3  ((uint8_t)16)
 
 /* The fixture-set encoder's rate, kept here so the packer and the docs name
  * one number (tools/picapack/picapack.py AUDIO_DEFAULT_SAMPLE_RATE). */
@@ -324,46 +319,41 @@ int pica_release_art_at(const pica_cat_t *cat, uint32_t release_id,
                         uint16_t *out_w, uint16_t *out_h,
                         uint16_t *out_fmt);
 
-/* ---- audio accessor (CATALOG.md §7.6-§7.7, §11.1, §14) ----
+/* ---- audio accessor (CATALOG.md §7.6, §11.1, §14) ----
  *
- * AUDIO2 preferred, AUDIO fallback. A record may carry both, in which case
- * they must agree on codec 1/MP3 and the shared fields (channels, rate,
- * asset); disagreement is PICA_ERR_CRC. The contract is the same discipline
- * as the art accessor and every other typed getter:
+ * One AUDIO frame per record; the frame is NOT repeatable. The contract is
+ * the same discipline as the art accessor and every other typed getter:
  *
  *   PICA_OK          `*out` holds codec, channels, bits_per_sample,
  *                    sample_rate (bare Hz) and the audio asset id.
- *   PICA_ERR_MISSING neither AUDIO2 nor AUDIO on this record. NOT ONE BYTE
- *                    is written: the record's audio state is then codec NONE
+ *   PICA_ERR_MISSING no AUDIO frame on this record. NOT ONE BYTE is written:
+ *                    the record's audio state is then codec NONE
  *                    (PICA_AUDIO_CODEC_NONE == 0), which is exactly what a
  *                    zero-initialised `pica_audio_t` already says. The
  *                    reader never defaults a missing frame to MP3, and a
- *                    record without audio metadata is a REFUSAL for
- *                    playback rather than a guess (CATALOG.md §14.4).
- *   PICA_ERR_CRC     a frame disagrees with itself or with its record:
- *                    wrong size; codec outside the frame's enum; channels
- *                    outside 1..2 (AUDIO NONE: 0); bits_per_sample not legal
- *                    for the codec; sample_rate 0; AUDIO2 asset 0; asset
- *                    differing from the core's `audio_asset`; AUDIO with
- *                    codec NONE carrying a non-zero rate or channel count;
- *                    repeated AUDIO or repeated AUDIO2; or both frames
- *                    present without agreeing on codec 1/MP3 and the shared
- *                    fields (channels, rate, asset).
+ *                    record without audio metadata is a REFUSAL for playback
+ *                    rather than a guess (CATALOG.md §14.4).
+ *   PICA_ERR_CRC     the frame disagrees with itself or with its record:
+ *                    `size` is not PICA_AUDIO_PAYLOAD_SIZE; codec > 7;
+ *                    codec NONE carries any non-zero field (channels,
+ *                    bits_per_sample, sample_rate or asset); codec 1..7 has
+ *                    channels outside 1..2, illegal bits_per_sample, rate 0
+ *                    or asset 0; the frame's asset differs from the core's
+ *                    `audio_asset`; or the record carries two AUDIO frames.
+ *                    There is no fallback: a malformed frame never reads as
+ *                    a valid parameter set.
  *   PICA_ERR_BOUNDS  the payload runs outside the image.
  *   PICA_ERR_ARG     NULL catalogue, NULL record, or NULL `out`.
  *
  * Every refusal leaves `*out` exactly as it was, so a refusal can never be
- * read as a decoded parameter set. `asset == 0` with `PICA_OK` is legal for
- * legacy AUDIO (parameters known, bytes not provisioned yet, §6); AUDIO2
- * requires a non-zero asset. `bits_per_sample` is the wire value from AUDIO2
- * when present; for the legacy AUDIO fallback MP3 reads as 16 (the only
- * legal MP3 output width) and NONE reads as 0. */
+ * read as a decoded parameter set. `bits_per_sample` is the wire value from
+ * the frame; NONE reads as 0. */
 typedef struct pica_audio {
-  uint8_t codec;           /* PICA_AUDIO_CODEC_* */
+  uint8_t codec;           /* PICA_AUDIO_CODEC_* (0..7) */
   uint8_t channels;        /* 1 or 2; 0 only alongside codec NONE */
   uint8_t bits_per_sample; /* 8/16/24/32; 0 for codec NONE */
   uint32_t sample_rate;    /* bare Hz, not kHz: 44100 */
-  uint32_t asset;          /* audio asset id, 0 = none (§6) */
+  uint32_t asset;          /* audio asset id; != 0 for codecs 1..7 */
 } pica_audio_t;
 
 int pica_audio_at(const pica_cat_t *cat, const pica_rec_t *rec,

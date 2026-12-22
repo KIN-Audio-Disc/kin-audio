@@ -2,9 +2,9 @@
 
 Contract id: ``pica-cover-ingest/1``. This is the single authoring-side
 validator: picapack.py calls :func:`validate_cover_image` through
-:func:`decode_cover_image` BEFORE Pillow decodes any pixel. Pica's v2 wire
-(``pica/docs/CATALOG.md``) is unchanged: this module decides which bytes may
-enter ``cover_source``; it does not add a frame, a size or a format to v2.
+:func:`decode_cover_image` BEFORE Pillow decodes any pixel. This module
+decides which bytes may enter ``cover_source``; it does not add a frame, a
+size or a format to the v3 wire (``pica/docs/CATALOG.md``).
 
 Authority: ``pica/docs/COVER-INGEST.md``. Supported magic bytes are JPEG
 (SOI + marker), PNG (8-byte signature) and WebP (RIFF....WEBP). Extension or

@@ -125,7 +125,7 @@ static void build_image(void) {
 
   /* header with zeroed CRC for now */
   putn(&at, "PICA", 4);
-  put16(&at, 2);   /* version */
+  put16(&at, 3);   /* version */
   put16(&at, 48);  /* header_size */
   put16(&at, 2);   /* vocab_count */
   put16(&at, 2);   /* role_count */
@@ -368,7 +368,7 @@ int main(void) {
   {
     uint8_t saved = g_img[4];
     pica_cat_t bad;
-    g_img[4] = 1; /* version 1 */
+    g_img[4] = 2; /* version 2 (old v2 pack) */
     /* re-CRC so the failure is the version, not the checksum */
     {
       uint32_t crc = pica_crc32(g_img, 44);

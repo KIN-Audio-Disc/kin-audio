@@ -1634,14 +1634,12 @@ def selftest():
 
         # 5a-bis. AUDIO reaches the wire once per record, with the values the
         # master implies and an asset id that agrees with the record's core
-        # (CATALOG.md §7.6). The Kind of Blue fixture records no ISRC, so it
-        # has no audio asset and the core's `audio_asset` is 0; the frame still
-        # names the parameters, and names asset 0 too. What this pins is the
-        # INVARIANT — one frame per record, frame asset == core asset — plus
-        # the codec, which is MP3 because that is what the device decodes.
+        # (CATALOG.md §7.6). What this pins is the INVARIANT — one 12-byte
+        # frame per record, frame asset == core asset — plus the codec, which
+        # is MP3 because that is what the device decodes.
         audio = pp.record_audio(img_db)
         one_each = all(len(found) == 1 for _rid, _c, found in audio)
-        agreeing = all(f[0][3] == core for _rid, core, f in audio)
+        agreeing = all(f[0][4] == core for _rid, core, f in audio)
         mp3 = all(f[0][0] == pp.AUDIO_CODEC_MP3 for _rid, _c, f in audio)
         check(len(audio) == len(master_db["tracks"]) and one_each
               and agreeing and mp3,
@@ -1847,6 +1845,8 @@ def selftest():
             "tracklist": [
                 {"position": "A1", "title": "One",
                  "duration": "3:20",
+                 "identifiers": [
+                     {"type": "ISRC", "value": "USAAA2600001"}],
                  "extraartists": [
                      {"name": "Ann", "role": "Written-By"},
                      {"name": "Bob", "role": "Words By"},
@@ -1859,6 +1859,8 @@ def selftest():
                  "duration": ""},
                 {"position": "B1", "title": "Two",
                  "duration": "4:00",
+                 "identifiers": [
+                     {"type": "ISRC", "value": "USAAA2600002"}],
                  "artists": [{"name": "Test Band"},
                                {"name": "Guest Star"}],
                  "extraartists": [

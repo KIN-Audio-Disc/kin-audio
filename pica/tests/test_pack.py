@@ -10,8 +10,8 @@ packer code paths — and pins the layout against docs/CATALOG.md:
 magic, version, header CRC, section offsets, vocabulary entries, role
 names, string folds, record cores in id order, ARTIST billing order,
 CREDIT roles, LABEL, RELEASED, ISRC, TAGS bits, the USER escape hatch and
-the AUDIO/AUDIO2 frames (§7.6-§7.7: 10/12 payload bytes, bare-Hz sample rate,
-the asset id the core names, AUDIO2 preferred with legacy AUDIO fallback).
+the AUDIO frame (§7.6: 12 payload bytes, bare-Hz sample rate, the asset id the
+core names, and the full codec/bits enum).
 
 It then does the same for the shipped catalog (fixtures/catalog.seed.pack):
 every release carries two art entries (176x176 MEDALLION, 52x52 TILE) and no
@@ -115,13 +115,10 @@ PANEL_LEVELS = {0, 5, 10, 15}  # an RGB222 panel level per channel
 # packer wrote and must not share its code. test_audio_constants_match_the_wire
 # keeps the duplicate honest.
 F_AUDIO = 0x000A
-F_AUDIO2 = 0x000B
 AUDIO_CODEC_NONE, AUDIO_CODEC_MP3 = 0, 1
 AUDIO_CODEC_WAV, AUDIO_CODEC_FLAC = 2, 3
-AUDIO_PAYLOAD_LEN = 10  # codec u8, channels u8, sample_rate u32, asset u32
-AUDIO_FRAME_LEN = 4 + AUDIO_PAYLOAD_LEN  # 14 bytes per record on the wire
-AUDIO2_PAYLOAD_LEN = 12  # codec u16, ch u8, bits u8, rate u32, asset u32
-AUDIO2_FRAME_LEN = 4 + AUDIO2_PAYLOAD_LEN  # 16 bytes per record on the wire
+AUDIO_PAYLOAD_LEN = 12  # codec u16, ch u8, bits u8, rate u32, asset u32
+AUDIO_FRAME_LEN = 4 + AUDIO_PAYLOAD_LEN  # 16 bytes per record on the wire
 AUDIO_CHANNELS_MONO, AUDIO_CHANNELS_STEREO = 1, 2
 AUDIO_FIXTURE_RATE = 44100  # bare Hz, never kHz
 AUDIO_FIXTURE_BITS = 16
@@ -419,7 +416,7 @@ def u32(b, o):
 
 
 def audio_frames_of(img):
-    """[(record_id, core_audio_asset, [(codec, ch, rate, asset), ...])].
+    """[(record_id, core_audio_asset, [(codec, ch, bits, rate, asset)...])].
 
     A second implementation of CATALOG.md §6 + §7.6 (no packer import), so
     the census below is read off the wire rather than out of the tool that
@@ -440,34 +437,6 @@ def audio_frames_of(img):
                     raise AssertionError(
                         "record %d AUDIO size %d, want %d"
                         % (rid, size, AUDIO_PAYLOAD_LEN))
-                codec, channels, rate, asset = struct.unpack_from(
-                    "<BBII", img, at + 4)
-                found.append((codec, channels, rate, asset))
-            at += 4 + size
-        out.append((rid, core_asset, found))
-    return out
-
-
-def audio2_frames_of(img):
-    """[(record_id, core_audio_asset, [(codec, ch, bits, rate, asset)...])].
-
-    A second implementation of CATALOG.md §7.7 (no packer import), independent
-    of the legacy AUDIO walk above."""
-    nrec = u32(img, 16)
-    at = u32(img, 32)
-    out = []
-    for _ in range(nrec):
-        rid, core_asset = u32(img, at), u32(img, at + 30)
-        nframes = u16(img, at + 34)
-        at += 36
-        found = []
-        for _ in range(nframes):
-            fid, size = u16(img, at), u16(img, at + 2)
-            if fid == F_AUDIO2:
-                if size != AUDIO2_PAYLOAD_LEN:
-                    raise AssertionError(
-                        "record %d AUDIO2 size %d, want %d"
-                        % (rid, size, AUDIO2_PAYLOAD_LEN))
                 codec, channels, bits, rate, asset = struct.unpack_from(
                     "<HBBII", img, at + 4)
                 found.append((codec, channels, bits, rate, asset))
@@ -477,11 +446,11 @@ def audio2_frames_of(img):
 
 
 def audio_census(img):
-    """{(codec, channels, rate): records} — the reported distribution."""
+    """{(codec, channels, bits, rate): records} — the reported distribution."""
     census = {}
     for _rid, _core, found in audio_frames_of(img):
-        for codec, channels, rate, _asset in found:
-            key = (codec, channels, rate)
+        for codec, channels, bits, rate, _asset in found:
+            key = (codec, channels, bits, rate)
             census[key] = census.get(key, 0) + 1
     return census
 
@@ -531,7 +500,7 @@ class PackTest(unittest.TestCase):
         for marker in ("byte-identical", "duplicate ISRC",
                        "missing release", "outside the vocabulary",
                        "budget", "header", "SELFTEST art:",
-                       "SELFTEST audio:", "SELFTEST audio2:",
+                       "SELFTEST audio:",
                        "unknown audio codec", "illegal for MP3",
                        "requires audio_bits_per_sample",
                        "requires a non-zero asset id"):
@@ -546,46 +515,28 @@ class PackTest(unittest.TestCase):
             header = fh.read()
         self.assertIn("#define PICA_FRAME_AUDIO    ((uint16_t)0x000A)",
                       header)
-        self.assertIn("#define PICA_FRAME_AUDIO2   ((uint16_t)0x000B)",
+        self.assertIn("#define PICA_AUDIO_PAYLOAD_SIZE ((uint16_t)12)",
                       header)
-        self.assertIn("#define PICA_AUDIO_PAYLOAD_SIZE ((uint16_t)10)",
+        self.assertIn("#define PICA_AUDIO_FRAME_SIZE   ((uint16_t)16)",
                       header)
-        self.assertIn("#define PICA_AUDIO_FRAME_SIZE   ((uint16_t)14)",
-                      header)
-        self.assertIn("#define PICA_AUDIO2_PAYLOAD_SIZE ((uint16_t)12)",
-                      header)
-        self.assertIn("#define PICA_AUDIO2_FRAME_SIZE   ((uint16_t)16)",
-                      header)
+        self.assertIn("#define PICA_VERSION ((uint16_t)3)", header)
         self.assertIn("#define PICA_AUDIO_CODEC_MP3    ((uint8_t)1)",
                       header)
         self.assertIn(
             "#define PICA_AUDIO_DEFAULT_SAMPLE_RATE ((uint32_t)44100)", header)
 
     def test_sample_master_audio_frames(self):
-        """One AUDIO + one AUDIO2 frame per MP3 record; the core's asset.
+        """One 12-byte AUDIO frame per record; the core's asset.
 
         fixtures/master.sample.json declares audio ids 201/202/203 and no
         parameters, so each frame is the fixture-set encoder configuration
         (MP3/16-bit/44100/stereo) and the asset id the record already named.
         """
         frames = audio_frames_of(self.img)
-        frames2 = audio2_frames_of(self.img)
         self.assertEqual([rid for rid, _c, _f in frames], [1, 2, 3])
-        self.assertEqual([rid for rid, _c, _f in frames2], [1, 2, 3])
         want_assets = {1: 201, 2: 202, 3: 203}
         for rid, core_asset, found in frames:
             self.assertEqual(len(found), 1, "record %d: %d AUDIO frames"
-                             % (rid, len(found)))
-            codec, channels, rate, asset = found[0]
-            self.assertEqual((codec, channels, rate),
-                             (AUDIO_CODEC_MP3, AUDIO_CHANNELS_STEREO,
-                              AUDIO_FIXTURE_RATE),
-                             "record %d" % rid)
-            self.assertEqual(core_asset, want_assets[rid])
-            self.assertEqual(asset, core_asset,
-                             "record %d: frame asset != core asset" % rid)
-        for rid, core_asset, found in frames2:
-            self.assertEqual(len(found), 1, "record %d: %d AUDIO2 frames"
                              % (rid, len(found)))
             codec, channels, bits, rate, asset = found[0]
             self.assertEqual((codec, channels, bits, rate),
@@ -594,7 +545,7 @@ class PackTest(unittest.TestCase):
                              "record %d" % rid)
             self.assertEqual(core_asset, want_assets[rid])
             self.assertEqual(asset, core_asset,
-                             "record %d: AUDIO2 asset != core asset" % rid)
+                             "record %d: frame asset != core asset" % rid)
 
     def test_sample_master_has_no_art_section(self):
         # fixtures/master.sample.json records no cover, so there is no art
@@ -605,7 +556,7 @@ class PackTest(unittest.TestCase):
     def test_header(self):
         img = self.img
         self.assertEqual(img[0:4], b"PICA")
-        self.assertEqual(u16(img, 4), 2)  # version
+        self.assertEqual(u16(img, 4), 3)  # version
         self.assertEqual(u16(img, 6), 48)  # header_size
         nv, nr = u16(img, 8), u16(img, 10)
         ns, nrec = u32(img, 12), u32(img, 16)
@@ -874,8 +825,8 @@ class SeededArtTest(unittest.TestCase):
         application window (docs/BUDGET.md §1): the catalog ships to block
         storage. Both numbers are pinned here, and so is the consequence that
         makes the distinction real. The consequence CHANGED when the catalog
-        became ten songs with real audio: the pack (677,048 B) now fits the
-        1,179,648 B window with 502,600 B to spare, so the opt-in inline path
+        became ten songs with real audio: the pack (676,908 B) now fits the
+        1,179,648 B window with 502,740 B to spare, so the opt-in inline path
         SUCCEEDS where it used to be refused. The inversion is asserted, not
         deleted — a shrink under the window and a quiet budget change still
         have to be told apart, and `len(self.img)` is the only literal here.
@@ -894,34 +845,31 @@ class SeededArtTest(unittest.TestCase):
         # section is the gap between the string table and the records, so it
         # is what is left over (CATALOG.md §7.5).
         SECTIONS_OTHER_THAN_ART = art_at + (len(img) - reco)
-        AUDIO_BYTES = nrec * AUDIO_FRAME_LEN  # 14 bytes per record on the wire
-        AUDIO2_BYTES = nrec * AUDIO2_FRAME_LEN  # 16 bytes per record
+        AUDIO_BYTES = nrec * AUDIO_FRAME_LEN  # 16 bytes per record on the wire
         med_px, tile_px = ART_KINDS[0][1], ART_KINDS[1][1]
         ART_TABLE = 4 + nart * ART_ENTRY_LEN  # count + n entries
         ART_PIXELS = nart * (2 * med_px * med_px + 2 * tile_px * tile_px)
         DECLARED_BUDGET = 8388608  # tools/picapack/picapack.py DEFAULT_BUDGET
         # FIRMWARE/AP510DL_TEMPLATE/tools/ap510l_flash.py:21-23
         APP_MAX_SIZE = 1179648
-        SHIPPED_BYTES = 677048  # DELIBERATE literal: the docs quote it
+        SHIPPED_BYTES = 676908  # DELIBERATE literal: the docs quote it
 
         self.assertEqual(len(self.img), SHIPPED_BYTES)
         self.assertEqual(len(self.img),
                          SECTIONS_OTHER_THAN_ART + ART_TABLE + ART_PIXELS)
         self.assertEqual(nrec, 10)
-        self.assertEqual(AUDIO_BYTES, 140)  # 10 x 14, stated, not implied
-        self.assertEqual(AUDIO2_BYTES, 160)  # 10 x 16, stated, not implied
+        self.assertEqual(AUDIO_BYTES, 160)  # 10 x 16, stated, not implied
         self.assertEqual(ART_PIXELS, nart * 67360)  # 67,360 B per release
-        # The AUDIO + AUDIO2 bill is already inside SECTIONS_OTHER_THAN_ART:
-        # 14 B + 16 B per MP3 record, so 2784 + 140 + 160 == 3084.
-        self.assertEqual(SECTIONS_OTHER_THAN_ART,
-                         2784 + AUDIO_BYTES + AUDIO2_BYTES)
+        # The AUDIO bill is already inside SECTIONS_OTHER_THAN_ART:
+        # 16 B per record, so 2784 + 160 == 2944.
+        self.assertEqual(SECTIONS_OTHER_THAN_ART, 2784 + AUDIO_BYTES)
         self.assertGreaterEqual(DECLARED_BUDGET, len(self.img))
-        self.assertEqual(DECLARED_BUDGET - len(self.img), 7711560)
+        self.assertEqual(DECLARED_BUDGET - len(self.img), 7711700)
         # The window applies to an INLINED pack. This catalog now FITS it:
-        # 502,600 B free. docs/BUDGET.md §1 still keeps inlining opt-in — the
+        # 502,740 B free. docs/BUDGET.md §1 still keeps inlining opt-in — the
         # window is the LAST consideration, not a reason to shrink art.
         self.assertLessEqual(len(self.img), APP_MAX_SIZE)
-        self.assertEqual(APP_MAX_SIZE - len(self.img), 502600)
+        self.assertEqual(APP_MAX_SIZE - len(self.img), 502740)
 
     def test_the_inline_path_now_fits_and_the_refusal_still_bites(self):
         """`--budget 1179648` now succeeds; a budget under the pack still refuses.
@@ -968,7 +916,6 @@ class SeededAudioTest(unittest.TestCase):
         with open(SEED_PACK, "rb") as fh:
             cls.img = fh.read()
         cls.frames = audio_frames_of(cls.img)
-        cls.frames2 = audio2_frames_of(cls.img)
         cls.census = audio_census(cls.img)
         cls.assets = seeded_audio_assets()
         cls.recorded = recorded_audio_descriptors()
@@ -984,28 +931,10 @@ class SeededAudioTest(unittest.TestCase):
                if len(found) != 1]
         self.assertEqual(bad, [], "records without exactly one AUDIO frame")
 
-    def test_every_record_carries_one_audio2_frame(self):
-        # ADR 0007 §2: the packer emits AUDIO for MP3 records (old-reader
-        # compatibility) and AUDIO2 for every record that has audio. All ten
-        # shipped records are MP3, so every one carries both.
-        self.assertEqual(len(self.frames2), u32(self.img, 16))
-        bad = [(rid, len(found)) for _rid, _c, found in self.frames2
-               if len(found) != 1]
-        self.assertEqual(bad, [], "records without exactly one AUDIO2 frame")
-        by_rid = {rid: found[0] for rid, _c, found in self.frames}
-        for rid, core, found in self.frames2:
-            codec, channels, bits, rate, asset = found[0]
-            self.assertEqual((codec, channels, bits, rate, asset),
-                             (AUDIO_CODEC_MP3, AUDIO_CHANNELS_STEREO,
-                              AUDIO_FIXTURE_BITS, AUDIO_FIXTURE_RATE, core),
-                             "record %d AUDIO2" % rid)
-            self.assertEqual(asset, by_rid[rid][3],
-                             "record %d: AUDIO2 and AUDIO disagree" % rid)
-
     def test_frame_asset_agrees_with_the_core(self):
-        disagree = [(rid, core, found[0][3])
+        disagree = [(rid, core, found[0][4])
                     for rid, core, found in self.frames
-                    if found[0][3] != core]
+                    if found[0][4] != core]
         self.assertEqual(disagree, [])
         # One fact, two places: the core's audio_asset and the frame's asset
         # are the SAME id, and every one of them is a real content address.
@@ -1038,10 +967,14 @@ class SeededAudioTest(unittest.TestCase):
         """
         self.assertEqual(sum(self.census.values()), u32(self.img, 16))
         self.assertTrue(
-            {codec for codec, _ch, _rate in self.census}
+            {codec for codec, _ch, _bits, _rate in self.census}
             <= {AUDIO_CODEC_MP3, AUDIO_CODEC_NONE})
         self.assertTrue(
-            {rate for _c, _ch, rate in self.census} <= {AUDIO_FIXTURE_RATE})
+            {bits for _c, _ch, bits, _rate in self.census}
+            <= {AUDIO_FIXTURE_BITS})
+        self.assertTrue(
+            {rate for _c, _ch, _bits, rate in self.census}
+            <= {AUDIO_FIXTURE_RATE})
 
     def test_every_seeded_recording_row_declares_its_audio(self):
         """The seed must not lean on the packer's default (deliverable 3).
@@ -1086,10 +1019,12 @@ class SeededAudioTest(unittest.TestCase):
         by_rid = {r["id"]: (r["audio_codec"], r["audio_channels"],
                             r["audio_sample_rate"]) for r in rows}
         for rid, _core, found in self.frames:
-            codec, channels, rate, _asset = found[0]
+            codec, channels, bits, rate, _asset = found[0]
             self.assertEqual((["NONE", "MP3"][codec], channels, rate),
                              by_rid[rid],
                              "record %d: wire != seeded row" % rid)
+            self.assertEqual(bits, AUDIO_FIXTURE_BITS,
+                             "record %d: bits != 16" % rid)
 
     def test_packer_census_reports_no_record_on_the_default(self):
         """The fallback still exists, and our seed does not use it.
@@ -1168,13 +1103,15 @@ class SeededAudioTest(unittest.TestCase):
         The per-record form is checked too: the census alone would pass if two
         records swapped descriptors.
         """
-        want = {(codec, channels, rate)
+        want = {(codec, channels, AUDIO_FIXTURE_BITS, rate)
                 for codec, channels, rate in self.recorded.values()}
         self.assertEqual({k for k in self.census}, want)
         for rid, _core, found in self.frames:
-            codec, channels, rate, asset = found[0]
+            codec, channels, bits, rate, asset = found[0]
             self.assertEqual((codec, channels, rate), self.recorded[rid],
                              "record %d" % rid)
+            self.assertEqual(bits, AUDIO_FIXTURE_BITS,
+                             "record %d bits" % rid)
             self.assertEqual(asset, int(self.sha_by_rid[rid][:8], 16),
                              "record %d asset id is not its digest" % rid)
 
@@ -1201,26 +1138,20 @@ class SeededAudioTest(unittest.TestCase):
         self.assertEqual(mono_records, [])
         self.assertEqual(discogs_mono + discogs_stereo, len(seeded_rows("recording")))
 
-    def test_audio_bytes_are_fourteen_per_record(self):
-        # audio_frames_of/audio2_frames_of already refuse a frame whose size
-        # field is wrong, so every record reaching here costs 14 + 16 bytes.
+    def test_audio_bytes_are_sixteen_per_record(self):
+        # audio_frames_of already refuses a frame whose size field is wrong,
+        # so every record reaching here costs 16 bytes.
         frames = [found for _rid, _core, found in self.frames]
-        frames2 = [found for _rid, _core, found in self.frames2]
         nrec = u32(self.img, 16)
         self.assertEqual(len(frames), nrec)
-        self.assertEqual(len(frames2), nrec)
         self.assertEqual(sum(len(f) for f in frames), nrec)
-        self.assertEqual(sum(len(f) for f in frames2), nrec)
-        self.assertEqual(nrec * AUDIO_FRAME_LEN, 140)  # 10 x 14
-        self.assertEqual(nrec * AUDIO2_FRAME_LEN, 160)  # 10 x 16
-        self.assertEqual(nrec * (AUDIO_FRAME_LEN + AUDIO2_FRAME_LEN), 300)
-        # The records section is the only place these live: 30 B per MP3
-        # record against a 1,290 B records+frames section, and the ART is not
-        # in here at all.
+        self.assertEqual(nrec * AUDIO_FRAME_LEN, 160)  # 10 x 16
+        # The records section is the only place these live: 16 B per record
+        # against a 1,150 B records+frames section, and the ART is not in
+        # here at all.
         records_bytes = u32(self.img, 36) - u32(self.img, 32)
-        self.assertEqual(records_bytes, 1290)
-        self.assertLess(nrec * (AUDIO_FRAME_LEN + AUDIO2_FRAME_LEN),
-                        records_bytes)
+        self.assertEqual(records_bytes, 1150)
+        self.assertLess(nrec * AUDIO_FRAME_LEN, records_bytes)
 
     def test_audio_values_are_derived(self):
         """A master that declares 48 kHz mono and an explicit NONE packs both.
@@ -1246,26 +1177,19 @@ class SeededAudioTest(unittest.TestCase):
         with open(out, "rb") as fh:
             img = fh.read()
         got = {rid: found[0] for rid, _c, found in audio_frames_of(img)}
-        got2 = {rid: found for rid, _c, found in audio2_frames_of(img)}
-        self.assertEqual(got[1][:3], (AUDIO_CODEC_MP3, AUDIO_CHANNELS_MONO,
-                                      48000))
-        self.assertEqual(got[2][:3], (AUDIO_CODEC_NONE, 0, 0))
-        self.assertEqual(got[3][:3], (AUDIO_CODEC_MP3,
-                                      AUDIO_CHANNELS_STEREO,
-                                      AUDIO_FIXTURE_RATE))
-        self.assertEqual(len({got[k][:3] for k in (1, 2, 3)}), 3)
-        # AUDIO2 is emitted for both MP3 tracks; the NONE track keeps AUDIO
-        # only (AUDIO2 has no NONE codec and requires asset != 0).
-        self.assertEqual(got2[1], [(AUDIO_CODEC_MP3, AUDIO_CHANNELS_MONO,
-                                    AUDIO_FIXTURE_BITS, 48000, 201)])
-        self.assertEqual(got2[2], [])
-        self.assertEqual(got2[3], [(AUDIO_CODEC_MP3,
-                                   AUDIO_CHANNELS_STEREO,
-                                   AUDIO_FIXTURE_BITS,
-                                   AUDIO_FIXTURE_RATE, 203)])
+        self.assertEqual(got[1], (AUDIO_CODEC_MP3, AUDIO_CHANNELS_MONO,
+                                  AUDIO_FIXTURE_BITS, 48000, 201))
+        self.assertEqual(got[2], (AUDIO_CODEC_NONE, 0, 0, 0, 0))
+        self.assertEqual(got[3], (AUDIO_CODEC_MP3, AUDIO_CHANNELS_STEREO,
+                                  AUDIO_FIXTURE_BITS, AUDIO_FIXTURE_RATE,
+                                  203))
+        self.assertEqual(len({got[k][:4] for k in (1, 2, 3)}), 3)
+        for rid, _core, found in audio_frames_of(img):
+            self.assertEqual(len(found), 1,
+                             "record %d: %d AUDIO frames" % (rid, len(found)))
 
-    def test_non_mp3_record_carries_only_audio2(self):
-        """A WAV record has AUDIO2 and no legacy AUDIO (old-reader safe)."""
+    def test_non_mp3_record_carries_the_same_single_audio_frame(self):
+        """A WAV record has one 12-byte AUDIO frame and no second audio frame."""
         with open(FIXTURE, "r", encoding="utf-8") as fh:
             master = json.load(fh)
         master["tracks"][0]["audio_codec"] = "WAV"
@@ -1283,36 +1207,14 @@ class SeededAudioTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with open(out, "rb") as fh:
             img = fh.read()
-        legacy = {rid: found for rid, _c, found in audio_frames_of(img)}
-        modern = {rid: found for rid, _c, found in audio2_frames_of(img)}
-        self.assertEqual(legacy[1], [], "WAV record carries legacy AUDIO")
-        self.assertEqual(modern[1], [(AUDIO_CODEC_WAV, 1, 24, 48000, 201)])
-        # A pre-000B reader skips 0x000B by size and finds no AUDIO frame on
-        # record 1: safe refusal, never a wrong decode.
-        self.assertEqual(legacy[2][0][:3],
+        frames = {rid: found for rid, _c, found in audio_frames_of(img)}
+        self.assertEqual(frames[1], [(AUDIO_CODEC_WAV, 1, 24, 48000, 201)])
+        self.assertEqual(frames[2][0][:4],
                          (AUDIO_CODEC_MP3, AUDIO_CHANNELS_STEREO,
-                          AUDIO_FIXTURE_RATE))
-
-    def test_old_format_pack_vector_still_reads_as_legacy_audio(self):
-        """The pre-AUDIO2 pack is a committed compatibility vector."""
-        compat = os.path.join(ROOT, "fixtures", "catalog.seed.audio-v1.pack")
-        with open(compat, "rb") as fh:
-            old = fh.read()
-        self.assertEqual(
-            hashlib.sha256(old).hexdigest(),
-            "0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a")
-        self.assertEqual(len(old), 676888)
-        self.assertEqual(len(self.img), len(old) + 10 * AUDIO2_FRAME_LEN)
-        old_frames = audio_frames_of(old)
-        self.assertEqual(len(old_frames), u32(old, 16))
-        self.assertEqual([len(f) for _r, _c, f in old_frames], [1] * 10)
-        self.assertEqual(audio2_frames_of(old), [(r, c, []) for r, c, _f in old_frames])
-        # every old-format frame is the frozen 10-byte MP3/44100/stereo one
-        for _rid, _core, found in old_frames:
-            codec, channels, rate, _asset = found[0]
-            self.assertEqual((codec, channels, rate),
-                             (AUDIO_CODEC_MP3, AUDIO_CHANNELS_STEREO,
-                              AUDIO_FIXTURE_RATE))
+                          AUDIO_FIXTURE_BITS, AUDIO_FIXTURE_RATE))
+        ids = {rid: list(frames.keys())
+               for rid, _album, frames in records_of(img)}
+        self.assertEqual(ids[1].count(F_AUDIO), 1)
 
     def test_unknown_codec_is_refused_before_packing(self):
         with open(FIXTURE, "r", encoding="utf-8") as fh:
@@ -1334,15 +1236,18 @@ class SeededAudioTest(unittest.TestCase):
 # Figures that belonged to a catalogue this repository no longer ships. Each
 # one must be ABSENT from the three docs that pin the SHIPPED image. The rule
 # is about BYTE COUNTS: in those three docs every figure must describe the
-# 677,048 B image (or an unchanged hardware constant), because a reader cannot
+# 676,908 B image (or an unchanged hardware constant), because a reader cannot
 # tell which artefact a bare number refers to. Figures that describe a
-# different artefact — the 20-release master, the pre-AUDIO image, the 16-release
+# different artefact — the 20-release master, the pre-v3 image, the 16-release
 # image — are therefore out, even when they are still reproducible: those docs
 # are not where a different artefact's arithmetic belongs. `docs/CATALOG.md`
 # states the full seed's PACK DIGEST instead (see RETIRED_PACK_SHAS below),
 # which is the falsifiable identifier and not a byte count.
 STALE_DOC_LITERALS = (
-    # the pre-AUDIO2 image and the AUDIO/AUDIO2 totals that replaced it
+    # the v2 image and the two-frame AUDIO totals that v3 replaced
+    "677,048", "677048", "1,290", "1290",
+    "502,600", "502600", "7711560",
+    # the earlier pre-v3 image and its 10-byte AUDIO frame total
     "676,888", "676888",
     # the pre-AUDIO image and the AUDIO-frame total that replaced it
     "1,382,037", "1382037", "1,385,019", "1385019",
@@ -1360,24 +1265,26 @@ STALE_DOC_LITERALS = (
 #
 # `9545baa6…` is the pack from BEFORE the AUDIO frame, and it is unreachable by
 # construction: `picapack.py` adds `add_frame(F_AUDIO, ...)` for every track
-# unconditionally, so even a master with `audio_codec: NONE` costs 14 bytes a
+# unconditionally, so even a master with `audio_codec: NONE` costs 16 bytes a
 # record and no flag re-creates the old image.
 #
-# `b08825d6…` (the pre-AUDIO2 20-release master's pack) is also retired by
-# AUDIO2: the packer now emits a 16-byte AUDIO2 frame for every audio record,
-# and not all twenty of that unshipped master's covers are vendored here, so
-# the digest is no longer quoted in docs/CATALOG.md.
+# `b08825d6…` (the earlier 20-release master's pack) is retired: not all
+# twenty of that unshipped master's covers are vendored here, so the digest is
+# no longer quoted in docs/CATALOG.md. The v2 golden (`a670d664…`) is retired
+# by the breaking v3 amendment, which changes the wire version and the AUDIO
+# frame layout.
 RETIRED_PACK_SHAS = (
     "b08825d6528576afb6810f2fa1d50dcd59a3085d17a33797e24c535faf62d814",
     "9545baa696b7d279db12ca29349082d7bbecdef83a86193ffc6b07c0aded3976",
-    # the pre-AUDIO2 golden, retained only as fixtures/catalog.seed.audio-v1.pack
+    "a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9",
+    # the earlier 10-byte-AUDIO golden (v2)
     "0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a",
 )
 # DELIBERATE literals: the docs in SHIPPED_IMAGE_DOCS quote the shipped image
 # so that a pack change which forgets them fails in the same run as the pack
 # gate. A number
 # derived here could not do that job — it would follow the pack silently.
-SHIPPED_SIZE = "677,048"
+SHIPPED_SIZE = "676,908"
 SHIPPED_AUDIO = "56.7 MB"  # 56,683,742 B of vendored MP3, never inline
 AUDIO_KEY_SHAPE = "audio/<sha256>.mp3"  # the SAME key on eMMC and on R2
 # Documents that pin the SHIPPED image as evidence. `README.md` was added with

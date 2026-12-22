@@ -11,10 +11,9 @@
  * size like any other — that is the frame rule, and it is why removing the
  * frame needed no version bump.
  *
- * AUDIO (0x000A) and AUDIO2 (0x000B) live in src/audio.c. Both are
- * registered here and nowhere else, so `pica_frame_is_known` is the single
- * statement of which ids this reader understands (CATALOG.md §7.2, §7.6,
- * §7.7, §11.1).
+ * AUDIO (0x000A) lives in src/audio.c. It is registered here and nowhere
+ * else, so `pica_frame_is_known` is the single statement of which ids this
+ * reader understands (CATALOG.md §7.2, §7.6, §11.1).
  */
 #include "pica/pica.h"
 
@@ -135,7 +134,6 @@ int pica_frame_is_known(uint16_t id) {
   case PICA_FRAME_TAGS:
   case PICA_FRAME_USER:
   case PICA_FRAME_AUDIO:
-  case PICA_FRAME_AUDIO2:
     return 1;
   default:
     break;

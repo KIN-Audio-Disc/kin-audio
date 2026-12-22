@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "kin-release-song/1",
   "title": "kin-release-song/1 — canonical release and song model",
-  "description": "Language-neutral authority for release/song data. Pica v2 is a projection, not the authority. Identity is only (release_id, track_no).",
+  "description": "Language-neutral authority for release/song data. The Pica v3 wire is a projection, not the authority. Identity is only (release_id, track_no).",
   "type": "object",
   "required": ["schema", "release", "songs"],
   "properties": {

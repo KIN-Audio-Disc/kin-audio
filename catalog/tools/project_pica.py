@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project a canonical ``kin-release-song/1`` JSON file to a Pica v2 master.
+"""Project a canonical ``kin-release-song/1`` JSON file to a Pica master (format_version 2; packed on the v3 wire).
 
 Usage: python3 tools/project_pica.py CANONICAL.json [-o master.json]
                                      [--loss-out losses.txt]

@@ -1,7 +1,7 @@
-"""Pica v2 packer-master projection of a validated ``kin-release-song/1`` document.
+"""Pica packer-master projection of a validated ``kin-release-song/1`` document.
 
 Pica is a PoC projection, not an authority: this module never edits the frozen
-wire or the pica tree. It reads the canonical document, verifies it with the
+v3 wire or the pica tree. It reads the canonical document, verifies it with the
 canonical validator, and returns a master dict plus named losses. Track ids are
 pack-local row ids (1..n), never canonical identity; identity remains
 ``(release_id, track_no)``, projected as ``(album_id, track_no)``.
@@ -51,8 +51,8 @@ def project(doc: dict) -> tuple[dict, list[str]]:
 
     The input is verified first; a single refusal prevents any projection.
     Losses are unique, deterministic names for data that has no lossless
-    place in the frozen v2 master (a USER credit role, a cover needing its
-    RGB444 source). They are reported, never hidden in a guessed field.
+    place in the frozen packer master (a USER credit role, a cover needing
+    its RGB444 source). They are reported, never hidden in a guessed field.
     """
     refusals = validate(_schema(), doc)
     if refusals:

@@ -39,7 +39,7 @@ work-rights identity is the track pair plus its registered identifiers.
 | album / collection | the `release` object for canonical albums; `Collection` in KIN Connect is a host projection | host collections carry projected ids and an explicit pair list for playlists |
 | playlist | `kin-playlist/1` — `docs/PLAYLIST.md`, `schema/kin-playlist-1.json` | owner-scoped identity, revision, ordered `(release_id, track_no)` entries |
 | work / rights | `kin-work-rights/1` — `docs/WORK_RIGHTS.md`, `schema/kin-work-rights-1.json` | writer/PRO/IPI/share facts and master/producer ownership, keyed by the pair |
-| catalog bytes | `pica/docs/CATALOG.md` | the frozen v2 pack wire; digest-named audio keys and content addresses (§15.1) |
+| catalog bytes | `pica/docs/CATALOG.md` | the frozen v3 pack wire; digest-named audio keys and content addresses (§15.1) |
 | cover master bytes | `pica-cover-ingest/1` — `pica/docs/COVER-INGEST.md`, `pica/tools/picapack/cover_ingest.py` | admission policy and refusal names for user-supplied cover bytes |
 | weaver slot | `weaver/docs/FORMAT.md` §3 | the 6-byte LE `(release_id, track_no)` projection; no catalog data |
 | LU01 bit | `leafos/include/leafos/leafos_user.h` (LU01) | a pack-ordinal bit, valid only under the manifest's exact pack digest |

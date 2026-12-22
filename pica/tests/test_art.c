@@ -142,7 +142,7 @@ static uint32_t begin_image(uint32_t nrec) {
   g_img[1] = 'I';
   g_img[2] = 'C';
   g_img[3] = 'A';
-  put16(&at, 2);    /* version */
+  put16(&at, 3);    /* version */
   put16(&at, 48);   /* header_size */
   put16(&at, 0);    /* vocab_count */
   put16(&at, 0);    /* role_count */

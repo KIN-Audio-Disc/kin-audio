@@ -455,7 +455,7 @@ class PackerDefaultTest(unittest.TestCase):
             "tracks": [{
                 "id": 1, "title": "Untitled", "line": "Nobody",
                 "track_no": 1, "duration_s": 90, "album_id": 1,
-                "artist_id": 1, "audio": 0,
+                "artist_id": 1, "audio": 77,
             }],
             "assets": [],
         }
@@ -470,7 +470,7 @@ class PackerDefaultTest(unittest.TestCase):
             self.assertIn("MP3/16-bit/%d Hz/2 ch" % FIXTURE_AUDIO_RATE, r.stdout)
             with open(out, "rb") as fh:
                 img = fh.read()
-        # the frame is still present and says MP3 / 44100 / 2 channels
+        # the frame is still present and says MP3 / 16-bit / 44100 / 2 ch / 77
         nrec = struct.unpack_from("<I", img, 16)[0]
         at = struct.unpack_from("<I", img, 32)[0]
         self.assertEqual(nrec, 1)
@@ -480,9 +480,9 @@ class PackerDefaultTest(unittest.TestCase):
         for _ in range(nframes):
             fid, size = struct.unpack_from("<HH", img, at)
             if fid == 0x000A:
-                payloads.append(struct.unpack_from("<BBII", img, at + 4))
+                payloads.append(struct.unpack_from("<HBBII", img, at + 4))
             at += 4 + size
-        self.assertEqual(payloads, [(1, 2, FIXTURE_AUDIO_RATE, 0)])
+        self.assertEqual(payloads, [(1, 2, 16, FIXTURE_AUDIO_RATE, 77)])
 
 
 if __name__ == "__main__":

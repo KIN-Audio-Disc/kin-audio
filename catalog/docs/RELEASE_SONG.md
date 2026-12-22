@@ -4,11 +4,11 @@ Status: **authoritative**. This file, `catalog/schema/kin-release-song-1.json`
 and `catalog/src/validate.py` are the authority for release and song data in
 KIN. The authority lives in `kin-engines`, not in KIN-AGENTS: KIN Connect,
 leafOS and the web consume it from this repository. Pica remains a
-proof-of-concept serialization/projection of this model; its v2 wire
-(`pica/docs/CATALOG.md`) is unchanged by this contract except for the
-additive `AUDIO2` amendment (`pica/docs/CATALOG.md` §7.7, §11.1, ADR 0007 §2)
-— this contract accepts its codec/key set and `bits_per_sample`, and adds no
-record core or asset manifest of its own.
+proof-of-concept serialization/projection of this model; its v3 wire
+(`pica/docs/CATALOG.md`, project pica 3.0.0) is a breaking amendment that
+carries one 12-byte `AUDIO` frame (§7.6, §11.1) — this contract accepts its
+codec/key set and `bits_per_sample`, and adds no record core or asset
+manifest of its own.
 Phase 1 is the foundation: contract, schema, validator, golden fixture, tests
 and gate wiring. It does not include an ID3 importer, a Pica projector or any
 consumer change.
@@ -108,21 +108,21 @@ network or dependency. CLI: `python3 src/validate.py <schema.json>
 ## 4. ID3 → canonical → Pica mapping
 
 Pica column describes a **projection only**; it never feeds authority back into
-this document. The v2 wire stays as it is (`pica/docs/CATALOG.md`).
+this document. The v3 wire is the frozen `pica/docs/CATALOG.md` contract.
 
-| ID3 | Canonical destination | Pica v2 projection (PoC) | Refusal instead of guessing |
+| ID3 | Canonical destination | Pica v3 projection (PoC) | Refusal instead of guessing |
 |---|---|---|---|
 | `TIT2` | `songs[i].title` | `core.title_sid` | empty text → `REQUIRED`/`MIN_LENGTH` |
 | `TPE1` | `songs[i].artists[j].name` in frame order; first is the billing artist and feeds `line` | `core.line_sid` + `ARTIST` frames `0x0001` | no artist → `MIN_ITEMS` |
 | `TLEN` | advisory only; `duration_s` comes from an explicit pin | `core.duration_s` | missing/invalid pin → `MISSING_PIN`; never convert a guess |
-| `TPE2` | `release.display_artist` when present (album artist) | no dedicated v2 field | `UNMAPPED_TPE2` if a wire slot is demanded |
+| `TPE2` | `release.display_artist` when present (album artist) | no dedicated v3 field | `UNMAPPED_TPE2` if a wire slot is demanded |
 | `TALB` | `release.title` | string table only; release is keyed by `album_id` | `REQUIRED` when absent |
 | `TDRC`/`TYER` | `release.released` only for a full `YYYY-MM-DD` | `RELEASED` frame `0x0004` | partial/free-text date → `UNMAPPED_TDRC`; conflicting years → `AMBIGUOUS_DATE` |
 | `TCON` | `songs[i].tags`, folded ASCII, unique | `TAGS` bitmask `0x0007` over the controlled vocabulary | unknown genre term → `UNMAPPED_TAG` |
 | `TSRC` | `songs[i].identifiers.isrc` | `ISRC` frame `0x0005` | wrong shape → `PATTERN` |
 | `TXXX` | `provenance.id3` row (id/encoding/language/description/flags/raw value); folded name/value pairs may also become `custom[]` | `USER` frame `0x0008` or user-defined `0x8000..0xFFFF` | repeated custom name → `DUPLICATE_CUSTOM_NAME` |
-| `COMM` | `provenance.id3` row only | no v2 frame | promoting it to tag/credit → `UNMAPPED_COMM` |
-| `POPM` | nothing: rating/count are observations, not song data | no v2 frame | `UNMAPPED_POPM` |
+| `COMM` | `provenance.id3` row only | no v3 frame | promoting it to tag/credit → `UNMAPPED_COMM` |
+| `POPM` | nothing: rating/count are observations, not song data | no v3 frame | `UNMAPPED_POPM` |
 | `APIC` | `release.cover.sha256` over image bytes; `art[]` rows with `fmt` 1 and `bytes == 2*w*h` | release art section (§7.5, §13), never record `art_asset` | non-RGB444 or no geometry → `UNMAPPED_APIC` |
 | ID3v1 | title/artist/album are audit text; its track ordinal is never identity | no projection without the pinned pack | `UNMAPPED_ID3V1` unless `(release_id, track_no)` comes from an explicit pinned source |
 
@@ -141,7 +141,7 @@ projections: neither owns this authority.
 `kin-release-song/1`; `catalog/fixtures/golden/canonical-1.json` is the clean
 fixture (two songs, both codecs, `bits_per_sample` on the MP3 song, both art
 kinds and non-ASCII canon with ASCII fold); `catalog/tests/test_validate.py`
-mutates copies of that fixture for the named refusals, including the AUDIO2
+mutates copies of that fixture for the named refusals, including the AUDIO
 codec/extension/bit-depth rules. The CTest entry `catalog` runs unittest from the engine source
 directory with `PYTHONPATH` set; the root gate lists `catalog` in
 `KIN_GATE_ENGINES`.

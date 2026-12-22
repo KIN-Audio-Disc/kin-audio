@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""picapack — deterministic packer for the pica music-catalog format v2.
+"""picapack — deterministic packer for the pica music-catalog format v3.
 
 Reads a master JSON file (.json), a picauthor JSONL export (.jsonl) or a
 picauthor SQLite master (.db) and emits a byte-identical pack every time
@@ -43,7 +43,7 @@ except ImportError:
 CoverIngestRefusal = cover_ingest.CoverIngestRefusal
 
 MAGIC = b"PICA"
-VERSION = 2
+VERSION = 3
 HEADER_SIZE = 48
 CORE_SIZE = 36
 
@@ -59,23 +59,16 @@ F_USER = 0x0008
 # The id stays BURNED — reusing it would make a pre-retirement reader read an
 # AUDIO payload as a thumbnail — so AUDIO takes the next free id.
 F_AUDIO = 0x000A
-# AUDIO2 (CATALOG.md §7.7, §11.1): additive decoder parameters with bit depth
-# and the full codec enum. Old readers skip 0x000B by size (safe refusal for
-# AUDIO2-only non-MP3 records); new readers prefer it over AUDIO.
-F_AUDIO2 = 0x000B
 
 DEFAULT_ROLES = ["PRODUCER", "WRITER"]
 
-# ---- AUDIO / AUDIO2 (CATALOG.md §7.6-§7.7, §14) ----
+# ---- AUDIO (CATALOG.md §7.6, §14) ----
 #
-# AUDIO (0x000A) is FROZEN MP3-only: codec u8 (0 NONE, 1 MP3), channels u8,
-# sample_rate u32 (bare Hz), asset u32 = 10 payload bytes, 14 on the wire.
-# AUDIO2 (0x000B) adds bits_per_sample and the full codec enum: codec u16 LE
-# (1..7), channels u8, bits_per_sample u8 (8|16|24|32), sample_rate u32,
-# asset u32 = 12 payload bytes, 16 on the wire. The packer emits AUDIO for
-# MP3 records (old-reader compatibility) and AUDIO2 for every record with
-# audio; non-MP3 records carry ONLY AUDIO2. The legacy NONE record keeps its
-# AUDIO-only frame (AUDIO2 has no NONE value and requires asset != 0).
+# One non-repeatable frame: codec u16 LE (0 NONE, 1..7 codecs), channels u8,
+# bits_per_sample u8 (8|16|24|32), sample_rate u32 (bare Hz), asset u32 =
+# 12 payload bytes, 16 on the wire. Every record carries exactly one AUDIO
+# frame: NONE carries all zero fields; codecs 1..7 carry their declared (or
+# defaulted) parameters and the same asset id the core carries.
 AUDIO_CODEC_NONE = 0
 AUDIO_CODEC_MP3 = 1
 AUDIO_CODEC_WAV = 2
@@ -95,15 +88,13 @@ AUDIO_CODECS = {
     "ALAC": AUDIO_CODEC_ALAC,
 }
 AUDIO_CODEC_NAMES = {v: k for k, v in AUDIO_CODECS.items()}
-AUDIO_PAYLOAD_LEN = 10
+AUDIO_PAYLOAD_LEN = 12
 AUDIO_FRAME_LEN = 4 + AUDIO_PAYLOAD_LEN
-AUDIO2_PAYLOAD_LEN = 12
-AUDIO2_FRAME_LEN = 4 + AUDIO2_PAYLOAD_LEN
 
-# bits_per_sample legal per codec (CATALOG.md §7.7, ADR 0007 §2): WAV PCM
-# 8/16/24/32, FLAC 8/16/24, MP3 16 (and the legacy fallback reads MP3 as 16);
-# Vorbis is the lib-vorbis i16 profile, ALAC 16/24/32 (lib-alac bit depth),
-# AAC/Opus are reserved wire values pending their crates (16-bit output).
+# bits_per_sample legal per codec (CATALOG.md §7.6): WAV PCM 8/16/24/32,
+# FLAC 8/16/24, MP3 16; Vorbis is the lib-vorbis i16 profile, ALAC 16/24/32
+# (lib-alac bit depth), AAC/Opus are reserved wire values pending their
+# crates (16-bit output).
 AUDIO_BITS_BY_CODEC = {
     AUDIO_CODEC_MP3: (16,),
     AUDIO_CODEC_WAV: (8, 16, 24, 32),
@@ -113,7 +104,7 @@ AUDIO_BITS_BY_CODEC = {
     AUDIO_CODEC_VORBIS: (16,),
     AUDIO_CODEC_ALAC: (16, 24, 32),
 }
-# audio/<sha256>.<ext> (CATALOG.md §7.7, §15.3): vorbis uses .ogg, alac .m4a.
+# audio/<sha256>.<ext> (CATALOG.md §7.6, §15.3): vorbis uses .ogg, alac .m4a.
 AUDIO_EXT_BY_CODEC = {
     AUDIO_CODEC_MP3: "mp3",
     AUDIO_CODEC_WAV: "wav",
@@ -142,9 +133,8 @@ AUDIO_DEFAULT_CHANNELS = 2
 # once per RELEASE, in two sizes:
 #   10 x (2*176*176 + 2*52*52) = 10 x 67,360 = 673,600 B of pixels
 #   + art table + tables and record frames
-#   + 10 x 14 B of AUDIO frames = 140 B
-#   + 10 x 16 B of AUDIO2 frames = 160 B
-#   = 677,048 B total.
+#   + 10 x 16 B of AUDIO frames = 160 B
+#   = 676,908 B total.
 # The audio BYTES are not here: each record names audio/<sha256>.mp3 by content
 # address (CATALOG.md §15), 56.7 MB on eMMC and R2, never inline.
 #
@@ -160,7 +150,7 @@ AUDIO_DEFAULT_CHANNELS = 2
 # FIRMWARE/AP510DL_TEMPLATE/tools/ap510l_flash.py:21-23) is a TRANSPORT
 # constraint: it only applies if someone deliberately inlines the pack into
 # the firmware image. Pass --budget 1179648 for that case; it ACCEPTS this
-# catalog (677,048 B; the shipped image fits with 502,600 B free) while
+# catalog (676,908 B; the shipped image fits with 502,740 B free) while
 # inlining stays opt-in, because its audio is referenced, never inlined.
 # tests/test_pack.py asserts both halves of that sentence so neither can be
 # forgotten.
@@ -249,8 +239,8 @@ def crc32_ieee(data):
 # whatever decoder happens to be on the machine. The ADMISSION step is
 # `cover_ingest.py` (`pica-cover-ingest/1`, pica/docs/COVER-INGEST.md): magic
 # sniff, decoded-dimension cap, pixel budget and the alpha/EXIF/animated
-# policy all refuse by name before any pixel is decoded. Pack format v2 is
-# unchanged by that contract.
+# policy all refuse by name before any pixel is decoded. The cover contract
+# leaves the v3 wire unchanged.
 
 def _validate_cover_hash(sha_hex):
     """A cover hash must be 64 hex chars; returns it lower-cased."""
@@ -533,7 +523,7 @@ def record_frame_ids(image):
 
 
 def record_audio(image):
-    """[(record_id, core_asset, [(codec, channels, rate, asset), ...])].
+    """[(record_id, core_asset, [(codec, channels, bits, rate, asset), ...])].
 
     Walks CATALOG.md §6-§7.6 from the wire only: no packer state, so the
     selftest, the gate and `picauthor --selftest` all read what the bytes say.
@@ -557,37 +547,6 @@ def record_audio(image):
                         "record %d carries an AUDIO frame of %d payload "
                         "bytes, want %d" % (rid, size, AUDIO_PAYLOAD_LEN)
                     )
-                codec, channels, rate, asset = struct.unpack_from(
-                    "<BBII", image, payload_at)
-                found.append((codec, channels, rate, asset))
-            at += 4 + size
-        out.append((rid, core_asset, found))
-    return out
-
-
-def record_audio2(image):
-    """[(record_id, core_asset, [(codec, channels, bits, rate, asset), ...])].
-
-    Wire-only parser of AUDIO2 (0x000B) frames: codec u16 LE, channels u8,
-    bits_per_sample u8, sample_rate u32, asset u32 (CATALOG.md §7.7)."""
-    nrec = struct.unpack_from("<I", image, 16)[0]
-    at = struct.unpack_from("<I", image, 32)[0]
-    out = []
-    for _ in range(nrec):
-        rid = struct.unpack_from("<I", image, at)[0]
-        core_asset = struct.unpack_from("<I", image, at + 30)[0]
-        nframes = struct.unpack_from("<H", image, at + 34)[0]
-        at += CORE_SIZE
-        found = []
-        for _ in range(nframes):
-            fid, size = struct.unpack_from("<HH", image, at)
-            payload_at = at + 4
-            if fid == F_AUDIO2:
-                if size != AUDIO2_PAYLOAD_LEN:
-                    raise PackError(
-                        "record %d carries an AUDIO2 frame of %d payload "
-                        "bytes, want %d" % (rid, size, AUDIO2_PAYLOAD_LEN)
-                    )
                 codec, channels, bits, rate, asset = struct.unpack_from(
                     "<HBBII", image, payload_at)
                 found.append((codec, channels, bits, rate, asset))
@@ -607,13 +566,14 @@ def audio_descriptor(track):
     """(codec, channels, bits, sample_rate, asset, declared) for one track.
 
     Accepted `audio_codec` names are NONE, MP3, WAV, FLAC, AAC, OPUS, VORBIS,
-    ALAC (the full AUDIO2 enum; 4..7 reserved). The packer does not sniff or
+    ALAC (the full wire enum; 4..7 reserved). The packer does not sniff or
     transcode audio bytes: the master's declared codec is the input, and MP3's
     existing authoring/transcode path (tools/picauthor/audio_fetch.py) is
     untouched.
 
-    Order and units are the wire's: codec u8, channels u8, bits_per_sample u8,
-    sample_rate u32 as a BARE HZ COUNT (44100, never 44 or 44.1), asset u32.
+    Order and units are the wire's: codec u16 LE, channels u8,
+    bits_per_sample u8, sample_rate u32 as a BARE HZ COUNT (44100, never 44
+    or 44.1), asset u32.
 
     Values come from the track where it declares them (`audio_codec`,
     `audio_sample_rate`, `audio_channels`, `audio_bits_per_sample`); where it
@@ -627,8 +587,8 @@ def audio_descriptor(track):
 
     It refuses rather than inventing: an unknown codec, a NONE that carries
     parameters, a codec with no rate or an impossible channel count, illegal
-    or missing bits for a non-MP3 codec, a non-MP3 record with asset 0
-    (AUDIO2 refuses asset 0), or an asset id that is not a u32.
+    or missing bits for a non-MP3 codec, a codec 1..7 record with asset 0, or
+    an asset id that is not a u32.
     """
     tid = track["id"]
     raw = track.get("audio_codec")
@@ -681,7 +641,7 @@ def audio_descriptor(track):
                 "audio codec %s on track %r requires audio_bits_per_sample "
                 "(one of %s)" % (name, tid, "/".join(str(b) for b in legal_bits))
             )
-        bits = 16  # MP3 output is 16-bit; legacy AUDIO reads it as 16 too
+        bits = 16  # MP3 output is 16-bit
     else:
         bits = int(raw_bits)
         if bits not in legal_bits:
@@ -690,34 +650,24 @@ def audio_descriptor(track):
                 "(want one of %s)"
                 % (bits, tid, name, "/".join(str(b) for b in legal_bits))
             )
-    if codec != AUDIO_CODEC_MP3 and asset == 0:
+    if asset == 0:
         raise PackError(
             "audio codec %s on track %r requires a non-zero asset id: "
-            "AUDIO2 refuses asset 0" % (name, tid)
+            "AUDIO requires asset != 0 for codecs 1..7" % (name, tid)
         )
     return codec, channels, bits, rate, asset, declared
 
 
-def audio_payload(codec, channels, rate, asset):
-    """The 10-byte AUDIO payload in wire order (CATALOG.md §7.6)."""
-    return bytes([codec, channels]) + u32le(rate) + u32le(asset)
-
-
-def audio2_payload(codec, channels, bits, rate, asset):
-    """The 12-byte AUDIO2 payload in wire order (CATALOG.md §7.7)."""
+def audio_payload(codec, channels, bits, rate, asset):
+    """The 12-byte AUDIO payload in wire order (CATALOG.md §7.6)."""
     return struct.pack("<HBBII", codec, channels, bits, rate, asset)
 
 
 def audio_frame_payload(track):
-    """The legacy AUDIO payload bytes for one track — see audio_descriptor."""
-    codec, channels, _bits, rate, asset, _declared = audio_descriptor(track)
-    return audio_payload(codec, channels, rate, asset)
-
-
-def audio2_frame_payload(track):
-    """The AUDIO2 payload bytes for one track — see audio_descriptor."""
+    """The AUDIO payload bytes for one track — see audio_descriptor."""
     codec, channels, bits, rate, asset, _declared = audio_descriptor(track)
-    return audio2_payload(codec, channels, bits, rate, asset)
+    return audio_payload(codec, channels, bits, rate, asset)
+
 
 class StringTable:
     """First-use order over records sorted by id (deterministic)."""
@@ -957,20 +907,14 @@ def pack_master(master, budget=DEFAULT_BUDGET):
                 )
             add_frame(F_USER, bytes([len(name)]) + name + value)
 
-        # AUDIO / AUDIO2 (§7.6-§7.7): decoder parameters, one singleton set
-        # per record. AUDIO is emitted for MP3 (old-reader compatibility) and
-        # for an explicit NONE; AUDIO2 is emitted for every record with audio
-        # (codec 1..7 and a non-zero asset), and non-MP3 records carry ONLY
-        # AUDIO2 (an old reader skips 0x000B by size and sees no audio). The
+        # AUDIO (§7.6): the one non-repeatable decoder-parameter frame, one
+        # per record. NONE carries codec 0 with all-zero fields; codecs 1..7
+        # carry their codec, channels, bits_per_sample, rate and asset. The
         # asset id here is the SAME id the core carries (§6).
         codec, channels, bits, rate, audio_asset, audio_declared = \
             audio_descriptor(t)
-        if codec == AUDIO_CODEC_NONE or codec == AUDIO_CODEC_MP3:
-            add_frame(F_AUDIO,
-                      audio_payload(codec, channels, rate, audio_asset))
-        if codec != AUDIO_CODEC_NONE and audio_asset != 0:
-            add_frame(F_AUDIO2,
-                      audio2_payload(codec, channels, bits, rate, audio_asset))
+        add_frame(F_AUDIO,
+                  audio_payload(codec, channels, bits, rate, audio_asset))
         # The census is REPORTED, never asserted: it is how a pack run shows
         # where the values came from, including whether they were declared by
         # the master or taken from the documented default. A uniform row is a
@@ -1373,34 +1317,26 @@ def selftest():
                       % (want, str(ex)))
                 failures += 1
 
-    # 2c. AUDIO / AUDIO2 (§7.6-§7.7): one legacy AUDIO frame per MP3 record,
-    # one AUDIO2 frame per record with audio, the sample master's three tracks
-    # at MP3/16-bit/44100/2, the payload's asset id equal to the core's, and —
-    # the part that proves the values are DERIVED rather than a placeholder
-    # copied everywhere — a track that declares 48 kHz mono packing exactly
-    # that and a non-MP3 record carrying ONLY AUDIO2. Then the refusals.
+    # 2c. AUDIO (§7.6): one 12-byte AUDIO frame per record, the sample
+    # master's three tracks at MP3/16-bit/44100/2 with the payload's asset id
+    # equal to the core's, and — the part that proves the values are DERIVED
+    # rather than a placeholder copied everywhere — a track that declares
+    # 48 kHz mono packing exactly that and a non-MP3 record carrying the same
+    # single AUDIO frame. Then the refusals.
     audio = record_audio(a)
-    audio2 = record_audio2(a)
-    want_audio = (AUDIO_CODEC_MP3, AUDIO_DEFAULT_CHANNELS,
+    want_audio = (AUDIO_CODEC_MP3, AUDIO_DEFAULT_CHANNELS, 16,
                   AUDIO_DEFAULT_SAMPLE_RATE)
-    want_audio2 = (AUDIO_CODEC_MP3, AUDIO_DEFAULT_CHANNELS, 16,
-                   AUDIO_DEFAULT_SAMPLE_RATE)
     one_each = all(len(found) == 1 for _rid, _core, found in audio)
-    one_each2 = all(len(found) == 1 for _rid, _core, found in audio2)
     defaults_ok = (len(audio) == len(master["tracks"]) and one_each and all(
-        found[0][:3] == want_audio and found[0][3] == core
+        found[0][:4] == want_audio and found[0][4] == core
         for _rid, core, found in audio))
-    defaults2_ok = (len(audio2) == len(master["tracks"]) and one_each2 and
-                    all(found[0][:4] == want_audio2 and found[0][4] == core
-                        for _rid, core, found in audio2))
-    if defaults_ok and defaults2_ok:
-        print("SELFTEST audio: %d record(s), one AUDIO + one AUDIO2 frame "
-              "each, MP3/16-bit/%d Hz/%d ch, frame asset == core audio_asset"
+    if defaults_ok:
+        print("SELFTEST audio: %d record(s), one AUDIO frame each, "
+              "MP3/16-bit/%d Hz/%d ch, frame asset == core audio_asset"
               % (len(audio), AUDIO_DEFAULT_SAMPLE_RATE,
                  AUDIO_DEFAULT_CHANNELS))
     else:
-        print("SELFTEST audio: FAILED: legacy=%r audio2=%r"
-              % (audio, audio2))
+        print("SELFTEST audio: FAILED: audio=%r" % (audio,))
         failures += 1
     declared = copy.deepcopy(master)
     declared["tracks"][0]["audio_sample_rate"] = 48000
@@ -1409,27 +1345,23 @@ def selftest():
     declared["tracks"][1]["audio"] = 0
     td, _ = pack_master(declared)
     got = {rid: found for rid, _core, found in record_audio(td)}
-    got2 = {rid: found for rid, _core, found in record_audio2(td)}
     first = got[declared["tracks"][0]["id"]][0]
     second = got[declared["tracks"][1]["id"]][0]
     third = got[declared["tracks"][2]["id"]][0]
-    first2 = got2[declared["tracks"][0]["id"]][0]
-    none2 = got2[declared["tracks"][1]["id"]]
-    if first[:3] == (AUDIO_CODEC_MP3, 1, 48000) \
-            and second[:3] == (AUDIO_CODEC_NONE, 0, 0) \
-            and third[:3] == want_audio \
-            and first2[:4] == (AUDIO_CODEC_MP3, 1, 16, 48000) \
-            and none2 == []:
+    if first[:4] == (AUDIO_CODEC_MP3, 1, 16, 48000) \
+            and second == (AUDIO_CODEC_NONE, 0, 0, 0, 0) \
+            and third[:4] == want_audio \
+            and len(got[declared["tracks"][0]["id"]]) == 1 \
+            and len(got[declared["tracks"][1]["id"]]) == 1:
         print("SELFTEST audio: declared values win (48000 Hz mono, an "
-              "explicit NONE carries AUDIO only, no AUDIO2) while an "
+              "explicit NONE carries codec 0 with zero fields) while an "
               "undeclared track keeps the default")
     else:
         print("SELFTEST audio: FAILED: declared values ignored "
-              "(%r %r %r / %r %r)"
-              % (first, second, third, first2, none2))
+              "(%r %r %r)" % (first, second, third))
         failures += 1
-    # Non-MP3 record: AUDIO2 only, no legacy AUDIO (an old reader skips
-    # 0x000B by size and reads the record as having no audio).
+    # Non-MP3 record: the same single AUDIO frame, carrying its codec,
+    # channels, bits, rate and asset.
     nonmp3 = copy.deepcopy(master)
     nonmp3["tracks"][0]["audio_codec"] = "WAV"
     nonmp3["tracks"][0]["audio_bits_per_sample"] = 24
@@ -1437,17 +1369,15 @@ def selftest():
     nonmp3["tracks"][0]["audio_channels"] = 1
     ti, _ = pack_master(nonmp3)
     fem = {rid: found for rid, _core, found in record_audio(ti)}
-    f2 = {rid: found for rid, _core, found in record_audio2(ti)}
     rid0 = nonmp3["tracks"][0]["id"]
     ids0 = dict(record_frame_ids(ti))[rid0]
-    if fem[rid0] == [] and len(f2[rid0]) == 1 \
-            and f2[rid0][0][:4] == (AUDIO_CODEC_WAV, 1, 24, 48000) \
-            and F_AUDIO2 in ids0 and F_AUDIO not in ids0:
-        print("SELFTEST audio2: non-MP3 record carries only AUDIO2 "
-              "(WAV/24-bit/48000 Hz/mono), no legacy AUDIO")
+    if len(fem[rid0]) == 1 \
+            and fem[rid0][0] == (AUDIO_CODEC_WAV, 1, 24, 48000, 201) \
+            and ids0.count(F_AUDIO) == 1:
+        print("SELFTEST audio: non-MP3 record carries the same single AUDIO "
+              "frame (WAV/24-bit/48000 Hz/mono)")
     else:
-        print("SELFTEST audio2: FAILED: %r %r %r"
-              % (fem[rid0], f2[rid0], ids0))
+        print("SELFTEST audio: FAILED: %r %r" % (fem[rid0], ids0))
         failures += 1
     # Provenance: the sample master declares nothing, so its census must say
     # "not declared" (the fallback is exercised, and reported); a master that
@@ -1490,12 +1420,15 @@ def selftest():
     wavnoasset["tracks"][0]["audio_codec"] = "WAV"
     wavnoasset["tracks"][0]["audio_bits_per_sample"] = 16
     wavnoasset["tracks"][0]["audio"] = 0
+    mp3noasset = copy.deepcopy(master)
+    mp3noasset["tracks"][0]["audio"] = 0
     for case, want in (
             (badcodec, "unknown audio codec"),
             (noneparams, "declares audio codec NONE"),
             (badbits, "illegal for MP3"),
             (wavnobits, "requires audio_bits_per_sample"),
-            (wavnoasset, "requires a non-zero asset id")):
+            (wavnoasset, "requires a non-zero asset id"),
+            (mp3noasset, "requires a non-zero asset id")):
         try:
             pack_master(case)
             print("SELFTEST refusal FAILED: %s accepted" % want)

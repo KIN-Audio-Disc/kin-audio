@@ -2,7 +2,7 @@
 
 The golden cover is removed (the packer needs a vendored RGB444 source image,
 not just a hash) and 15 ASCII filler tags are appended so the vocabulary has
-17 entries and the v2 TAGS bitmask must be ceil(17/8) == 3 bytes.
+17 entries and the TAGS bitmask must be ceil(17/8) == 3 bytes.
 """
 
 import copy
@@ -29,7 +29,6 @@ import picapack  # noqa: E402  (frozen pica source, imported read-only)
 
 F_TAGS = 0x0007
 F_AUDIO = 0x000A
-F_AUDIO2 = 0x000B
 CORE_SIZE = 36
 _AUDIO_SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -171,43 +170,29 @@ class PicaPackTest(unittest.TestCase):
         self.assertEqual([rid for rid, _, _ in rows], [1, 2])
 
         parsed_audio = []
-        parsed_audio2 = []
         for rid, core_asset, frames in rows:
             self.assertEqual(len(frames[F_AUDIO]), 1)
             audio_payload = frames[F_AUDIO][0]
             self.assertEqual(len(audio_payload), picapack.AUDIO_PAYLOAD_LEN)
-            self.assertEqual(len(audio_payload), 10)
+            self.assertEqual(len(audio_payload), 12)
             self.assertEqual(len(frames[F_TAGS]), 1)
             self.assertEqual(len(frames[F_TAGS][0]), 3)  # ceil(17 vocab entries / 8)
             parsed_audio.append((rid, core_asset,
-                                 [struct.unpack_from("<BBII", audio_payload)]))
-            self.assertEqual(core_asset, struct.unpack_from("<I", audio_payload, 6)[0])
-            if rid == 1:
-                # MP3 record: AUDIO2 is present too (ADR 0007 §2).
-                self.assertEqual(len(frames[F_AUDIO2]), 1)
-                a2 = frames[F_AUDIO2][0]
-                self.assertEqual(len(a2), picapack.AUDIO2_PAYLOAD_LEN)
-                self.assertEqual(len(a2), 12)
-                parsed_audio2.append((rid, core_asset,
-                                      [struct.unpack_from("<HBBII", a2)]))
-            else:
-                # NONE record: AUDIO only; AUDIO2 has no NONE codec.
-                self.assertNotIn(F_AUDIO2, frames)
-                parsed_audio2.append((rid, core_asset, []))
+                                 [struct.unpack_from("<HBBII", audio_payload)]))
+            self.assertEqual(core_asset, struct.unpack_from("<I", audio_payload, 8)[0])
+            # both records carry only registered frames and exactly one AUDIO
+            self.assertTrue(set(frames) <= {
+                0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006,
+                0x0007, 0x0008, F_AUDIO})
 
-        # picapack.record_audio/record_audio2 are second, wire-only parsers.
+        # picapack.record_audio is the second, wire-only parser.
         self.assertEqual(picapack.record_audio(image1), parsed_audio)
-        self.assertEqual(picapack.record_audio2(image1), parsed_audio2)
         self.assertEqual(parsed_audio, [
-            (1, 19088743, [(1, 2, 44100, 19088743)]),
-            (2, 0, [(0, 0, 0, 0)]),
-        ])
-        self.assertEqual(parsed_audio2, [
             (1, 19088743, [(1, 2, 16, 44100, 19088743)]),
-            (2, 0, []),
+            (2, 0, [(0, 0, 0, 0, 0)]),
         ])
 
-    def test_wav_projection_carries_bits_and_audio2_only(self):
+    def test_wav_projection_carries_bits_in_the_one_audio_frame(self):
         doc = canonical()
         audio = doc["songs"][0]["audio"]
         audio.update({
@@ -222,11 +207,14 @@ class PicaPackTest(unittest.TestCase):
         self.assertEqual(first["audio_bits_per_sample"], 24)
         image, _sections = picapack.pack_master(master)
         rows = {rid: frames for rid, _c, frames in wire_rows(image)}
-        self.assertNotIn(F_AUDIO, rows[1])
-        self.assertEqual(len(rows[1][F_AUDIO2]), 1)
+        self.assertEqual(len(rows[1][F_AUDIO]), 1)
+        self.assertEqual(len(rows[1][F_AUDIO][0]), 12)
         self.assertEqual(
-            struct.unpack_from("<HBBII", rows[1][F_AUDIO2][0]),
+            struct.unpack_from("<HBBII", rows[1][F_AUDIO][0]),
             (2, 1, 24, 48000, 19088743))
+        self.assertEqual(
+            struct.unpack_from("<HBBII", rows[2][F_AUDIO][0]),
+            (0, 0, 0, 0, 0))
 
 
 class CliTest(unittest.TestCase):

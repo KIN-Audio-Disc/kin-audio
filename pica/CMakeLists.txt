@@ -1,4 +1,4 @@
-# pica — the kin-engines music-catalog format v2 library.
+# pica — the kin-engines music-catalog format v3 library.
 #
 # Fixed core + skippable ID3-style frames, a no-heap no-float reader over a
 # caller-supplied block-device vtable, and a deterministic host packer.
@@ -12,7 +12,7 @@ if(NOT DEFINED CMAKE_C_COMPILER)
   endif()
 endif()
 
-project(pica VERSION 2.1.0 LANGUAGES C)
+project(pica VERSION 3.0.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
