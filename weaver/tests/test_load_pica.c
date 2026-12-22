@@ -111,8 +111,8 @@ static void put32(uint32_t *at, uint32_t v) {
   *at += 4;
 }
 
-/* One 36-byte fixed core (pica FORMAT_V2.md §6) plus `frames` frames that
- * weaver must ignore. */
+/* One 36-byte fixed core (pica/docs/CATALOG.md §6, format v3) plus `frames`
+ * frames that weaver must ignore. */
 static void put_record(uint32_t *at, uint32_t id, uint32_t album_id,
                        uint16_t track_no, uint16_t frames) {
   put32(at, id);        /* id, strictly increasing in the pack */
@@ -163,7 +163,9 @@ static void build_image(void) {
   g_img[2] = 'C';
   g_img[3] = 'A';
   at = 4;
-  put16(&at, 2u);  /* version */
+  /* pica/docs/CATALOG.md §2 and §11.1: the wire version is 3; a v2 image is
+   * refused by pica_open with PICA_ERR_VERSION before any record is read. */
+  put16(&at, PICA_VERSION); /* version */
   put16(&at, 48u); /* header_size */
   put16(&at, 0u);  /* vocab_count */
   put16(&at, 0u);  /* role_count */
