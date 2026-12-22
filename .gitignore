@@ -1,0 +1,4 @@
+# Build output and Python caches (host gates and lanes write here).
+build/
+__pycache__/
+*.pyc
