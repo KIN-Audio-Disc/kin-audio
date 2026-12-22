@@ -22,6 +22,15 @@
             }
         },
         {
+            "name": "kincapi-shim",
+            "displayName": "Host Debug + lib-mp3 shim over libkincapi.a",
+            "inherits": "host-debug",
+            "binaryDir": "${sourceDir}/build/kincapi-shim",
+            "cacheVariables": {
+                "NOCTILIO_KINCAPI_SHIM": "ON"
+            }
+        },
+        {
             "name": "host-release",
             "displayName": "Host Release (scalar)",
             "inherits": "host-base",
@@ -87,6 +96,7 @@
     ],
     "buildPresets": [
         { "name": "host-debug",  "configurePreset": "host-debug" },
+        { "name": "kincapi-shim", "configurePreset": "kincapi-shim" },
         { "name": "host-release", "configurePreset": "host-release" },
         { "name": "host-sse",    "configurePreset": "host-sse" },
         { "name": "host-neon",   "configurePreset": "host-neon" },
@@ -100,6 +110,12 @@
         {
             "name": "host-tests",
             "configurePreset": "host-debug",
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "kincapi-shim",
+            "displayName": "Host suite + lib-mp3 shim proof",
+            "configurePreset": "kincapi-shim",
             "output": { "outputOnFailure": true }
         },
         {

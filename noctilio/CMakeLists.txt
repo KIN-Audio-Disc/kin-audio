@@ -14,6 +14,14 @@ option(NOCTILIO_BUILD_TOOLS   "Build helper tools (wav play)"  OFF)
 option(NOCTILIO_ENABLE_ASAN   "AddressSanitizer + UBSan"       OFF)
 option(NOCTILIO_ENABLE_COV    "gcov coverage"                  OFF)
 
+# Consumer-wiring lane (ADR 0004/0007 WP D). OFF by default: the normal
+# host/device build keeps the vendored minimp3 fallback and needs neither a
+# Rust toolchain nor a kin-lib checkout. When ON, the `kincapi-shim` preset
+# compiles shim/mp3_kincapi.c against kin-lib's libkincapi.a and runs the
+# SAME fixture/golden test as the fallback through that shim. It is an
+# opt-in proof, not a pin: no third_party/ gitlink or PINS record is added.
+option(NOCTILIO_KINCAPI_SHIM  "Prove the lib-mp3 consumer shim"  OFF)
+
 # ── SIMD backend selection (compile-time) ────────────────────────────────
 # Valid: scalar, sse, neon, mve
 # Host builds default to scalar; firmware builds pass -DNOCTILIO_SIMD=mve
@@ -276,6 +284,68 @@ if(NOCTILIO_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
     endif()
     add_test(NAME test_mp3_embedded COMMAND test_mp3_embedded)
     set_tests_properties(test_mp3_embedded PROPERTIES LABELS "codec")
+
+    # ── lib-mp3 consumer shim (opt-in kincapi-shim lane) ───────────────
+    # The shim lives in shim/, NOT src/: it defines the same noctilio_mp3_*
+    # symbols as the embedded object and is an ALTERNATIVE to it, never a
+    # second object in libnoctilio.a. This target links the shim INSTEAD of
+    # libnoctilio, so the existing golden test below runs unchanged against
+    # lib-mp3 through libkincapi.a. The default lane above is untouched.
+    if(NOCTILIO_KINCAPI_SHIM)
+        set(NOCTILIO_KIN_LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../kin-lib"
+            CACHE PATH "kin-lib source root providing the libkincapi.a facade")
+        set(NOCTILIO_KINCAPI_ARCHIVE
+            "${NOCTILIO_KIN_LIB_DIR}/build/cargo/release/libkincapi.a"
+            CACHE FILEPATH "lib-capi facade archive built by kin-lib")
+        if(NOT EXISTS "${NOCTILIO_KIN_LIB_DIR}/Cargo.toml")
+            message(FATAL_ERROR
+                "kincapi-shim: no kin-lib workspace at NOCTILIO_KIN_LIB_DIR='"
+                "${NOCTILIO_KIN_LIB_DIR}'. The shim lane is opt-in and fails "
+                "closed when its source dependency is absent.")
+        endif()
+        find_program(NOCTILIO_CARGO NAMES cargo REQUIRED)
+        find_program(NOCTILIO_SHIM_NM NAMES llvm-nm nm REQUIRED)
+
+        # kin-lib owns its own build directory (.cargo/config.toml); never
+        # reach into its source tree to write a second target directory.
+        add_custom_command(OUTPUT "${NOCTILIO_KINCAPI_ARCHIVE}"
+            COMMAND "${NOCTILIO_CARGO}" build --locked --release -p lib-capi
+            WORKING_DIRECTORY "${NOCTILIO_KIN_LIB_DIR}"
+            COMMENT "kin-lib: build the one libkincapi.a facade archive"
+            VERBATIM)
+        add_custom_target(kinlib_capi_facade DEPENDS "${NOCTILIO_KINCAPI_ARCHIVE}")
+
+        add_library(noctilio_mp3_kincapi STATIC shim/mp3_kincapi.c)
+        target_include_directories(noctilio_mp3_kincapi PUBLIC
+            "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+            "$<BUILD_INTERFACE:${NOCTILIO_KIN_LIB_DIR}/crates/lib-mp3/include>")
+        add_dependencies(noctilio_mp3_kincapi kinlib_capi_facade)
+
+        add_executable(test_mp3_kincapi tests/test_mp3_embedded.c)
+        target_link_libraries(test_mp3_kincapi PRIVATE
+            noctilio_mp3_kincapi "${NOCTILIO_KINCAPI_ARCHIVE}")
+        if(UNIX)
+            target_link_libraries(test_mp3_kincapi PRIVATE m)
+        endif()
+        target_compile_definitions(test_mp3_kincapi PRIVATE
+            NOCTILIO_MP3_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+        if(NOT MSVC)
+            target_compile_options(test_mp3_kincapi PRIVATE -UNDEBUG)
+        else()
+            target_compile_options(test_mp3_kincapi PRIVATE /UNDEBUG)
+        endif()
+        add_test(NAME test_mp3_kincapi COMMAND test_mp3_kincapi)
+        set_tests_properties(test_mp3_kincapi PROPERTIES LABELS "codec;kinlib")
+
+        # Runtime proof above + symbol proof here: no mp3dec_* and no heap
+        # crept into the shim. Both halves fail loudly, never skip.
+        add_test(NAME test_mp3_kincapi_symbols
+            COMMAND ${CMAKE_COMMAND}
+                "-DSHIM_ARCHIVE=$<TARGET_FILE:noctilio_mp3_kincapi>"
+                "-DNM=${NOCTILIO_SHIM_NM}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/kincapi_symbols.cmake")
+        set_tests_properties(test_mp3_kincapi_symbols PROPERTIES LABELS "kinlib")
+    endif()
 
     # ── Static-arena variant ────────────────────────────────────────────
     # Registered here rather than through tests/noc_test() for the same two
