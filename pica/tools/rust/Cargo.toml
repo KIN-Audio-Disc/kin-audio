@@ -4,8 +4,8 @@
 # relative path (../../../../kin-lib from this directory is FIRMWARE/kin-lib
 # in the kin-audio checkout). Zero third-party crates: lib-* are the owned
 # commodity engines (JSON, SHA-256, DEFLATE, base64, UTF-8, JPEG/PNG/WebP
-# cover decode), and every pica policy rule (fold, admission, crop → box →
-# RGB444, v3 wire packing) is KIN code in src/.
+# cover decode, MP3 decode/encode), and every pica policy rule (fold,
+# admission, crop → box → RGB444, v3 wire packing) is KIN code in src/.
 [workspace]
 resolver = "2"
 members = ["."]
@@ -39,6 +39,7 @@ lib-utf = { path = "../../../../kin-lib/crates/lib-utf" }
 lib-jpeg = { path = "../../../../kin-lib/crates/lib-jpeg" }
 lib-png = { path = "../../../../kin-lib/crates/lib-png" }
 lib-webp = { path = "../../../../kin-lib/crates/lib-webp" }
+lib-mp3 = { path = "../../../../kin-lib/crates/lib-mp3" }
 
 [workspace.package]
 edition = "2021"

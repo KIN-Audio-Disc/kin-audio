@@ -4,7 +4,9 @@
 //! The master is the committed `pica-master-jsonl` file (`--master M.jsonl`);
 //! SQLite (`--db`, `migrate`, `.sqlite`) is gone and refused by name. The host
 //! tool is offline only: the Discogs fixtures are committed, and only
-//! `fetch`/`run` shell out to `yt-dlp`/`ffmpeg`/`ffprobe`.
+//! `fetch`/`run` shell out to `yt-dlp`/`ffmpeg`/`ffprobe`; `ffmpeg` only
+//! decodes the downloaded stream to raw PCM, and the owned kin-lib `mp3`
+//! engine encodes the MP3 (no LAME sidecar).
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -30,7 +32,7 @@ commands:
                                                   publish art/<sha256>.rgb444 + section
   select [--limit N] [--out PATH]                 pick one track per release from videos[]
   prune [--selection PATH] [--dry-run]            keep only the selected recordings
-  fetch [--selection PATH] [--force] [--dry-run]  yt-dlp -> ffmpeg -> ffprobe -> master
+  fetch [--selection PATH] [--force] [--dry-run]  yt-dlp -> ffmpeg decode -> lib-mp3 encode -> ffprobe -> master
   run [--limit N] [--force]                       select then fetch
   attach                                          replay provenance.json onto the master
 ";

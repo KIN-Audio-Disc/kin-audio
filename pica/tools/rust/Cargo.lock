@@ -10,6 +10,7 @@ dependencies = [
  "lib-deflate",
  "lib-jpeg",
  "lib-json",
+ "lib-mp3",
  "lib-png",
  "lib-sha256",
  "lib-utf",
@@ -31,6 +32,10 @@ version = "0.3.0"
 [[package]]
 name = "lib-json"
 version = "0.1.0"
+
+[[package]]
+name = "lib-mp3"
+version = "0.2.0"
 
 [[package]]
 name = "lib-png"

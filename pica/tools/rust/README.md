@@ -52,8 +52,10 @@ no Python runtime and no Pillow anywhere in the pica gate.
 - `src/manifest.rs` — the derived `fixtures/catalog.assets.json` (audio
   `assets[]` + art `art[]`) and the audio `report`.
 - `src/audiofetch.rs` — the offline audio workflow: `select` (from the
-  fixtures' `videos[]`), `prune`, `fetch` (shelling out to `yt-dlp`, `ffmpeg`
-  and `ffprobe`), `run`, and `attach` (the offline replay of
+  fixtures' `videos[]`), `prune`, `fetch` (`yt-dlp` downloads the source,
+  `ffmpeg` decodes it to raw interleaved S16 PCM, the owned kin-lib `mp3`
+  engine encodes the CBR MP3 — no LAME sidecar — and `ffprobe` verifies the
+  result), `run`, and `attach` (the offline replay of
   `fixtures/audio/provenance.json`).
 - `src/commands.rs` — the `picauthor` subcommand implementations.
 - `src/pyjson.rs` — Python-`json`-compatible serialization (`sort_keys`,
@@ -72,8 +74,8 @@ no Python runtime and no Pillow anywhere in the pica gate.
 - `tests/` — ports of the retired Python suites: `test_pack.rs`,
   `test_cover_ingest.rs`, `test_cover_source.rs`, `test_art_manifest.rs`,
   `test_author.rs`, `test_audio_authoring.rs`, `test_fetch_tools.rs` (the
-  `fetch`/`run` subprocess path over fake `yt-dlp`/`ffmpeg`/`ffprobe`), plus
-  `test_kinlib_links.rs`.
+  `fetch`/`run` subprocess path over fake `yt-dlp`/`ffmpeg`/`ffprobe` plus the
+  real owned `mp3` encoder and decoder), plus `test_kinlib_links.rs`.
 - `ctest_cli.cmake` / `ctest_picauthor.cmake` — the two CLI golden/refusal
   rows.
 
@@ -83,7 +85,7 @@ Zero third-party crates. The workspace links the sibling `kin-lib` rlibs by
 relative path from this directory:
 
 ```
-../../../../kin-lib/crates/lib-{json,sha256,deflate,base64,utf,jpeg,png,webp}
+../../../../kin-lib/crates/lib-{json,sha256,deflate,base64,utf,jpeg,png,webp,mp3}
 ```
 
 From `kin-audio/pica/tools/rust` the four `..` levels land on `FIRMWARE`, so

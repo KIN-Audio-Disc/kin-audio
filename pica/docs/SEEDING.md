@@ -36,4 +36,6 @@ Recording a **new** fixture is an operator step outside the host tool: fetch
 only — never in a file), verify the artist/title, and commit the response
 verbatim as `fixtures/discogs/seed-<slug>.json` (`docs/CATALOG.md` §12.4,
 §12.10). Only `fetch`/`run` shell out to `yt-dlp`/`ffmpeg`/`ffprobe`, and only
-for the URL a fixture's `videos[]` recorded.
+for the URL a fixture's `videos[]` recorded. `ffmpeg` is the decoder (arbitrary
+container/codec to raw interleaved S16 PCM); the MP3 is encoded by the owned
+kin-lib `mp3` engine (`mp3::encode`, `lib-mp3` 0.2.0) — no LAME sidecar.

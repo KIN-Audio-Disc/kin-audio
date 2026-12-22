@@ -611,8 +611,9 @@ and the vendored bytes.
 All **20** albums below are recorded as fixtures and seed a 20-release,
 213-track master. The **shipped** image carries **10** of them, **one song
 each** (`fixtures/audio/selection.json`), because the audio is real: ten
-tracks were matched to a Discogs video link, downloaded, transcoded to
-MP3/44100 and attached by content hash. The other releases are recorded,
+tracks were matched to a Discogs video link, downloaded, decoded with
+`ffmpeg` and encoded with the owned kin-lib `lib-mp3` encoder to MP3/44100
+(no LAME sidecar), then attached by content hash. The other releases are recorded,
 verified and seeded — they are simply not in the shipped image.
 
 Why not all 213 tracks: a 20-release pack is a different artefact with a
@@ -1510,8 +1511,10 @@ the claim is a number in the output rather than a sentence in a doc.
 **Accepted inputs and no conversion.** `picapack` does not sniff or transcode
 audio bytes; `audio_codec` is a declared master field. Accepted names are
 `NONE`, `MP3`, `WAV`, `FLAC`, `AAC`, `OPUS`, `VORBIS` and `ALAC` (the wire
-enum; 4..7 reserved values). The MP3 authoring/transcode path
-(`picauthor fetch`, ffmpeg/LAME) is unchanged.
+enum; 4..7 reserved values). The MP3 authoring path (`picauthor fetch`)
+decodes the downloaded stream with `ffmpeg` to raw interleaved S16 PCM and
+encodes the MP3 with the owned kin-lib `mp3` engine (MPEG-1 Layer III CBR,
+`mp3::encode`) — no LAME sidecar.
 
 It **refuses** (named reason, non-zero exit) rather than inventing: an unknown
 codec, codec NONE carrying a rate/channel count/bits/asset, a codec with a
@@ -1528,12 +1531,13 @@ prints it with the section table:
 ```
 
 All ten are stereo because all ten were ENCODED that way by
-`picauthor fetch` (`-ac 2 -ar 44100 -c:a libmp3lame`), and the
+`picauthor fetch` (`ffmpeg -ac 2 -ar 44100` decodes to raw S16 PCM, then the
+owned kin-lib `mp3` encoder writes 128 kbps MPEG-1 Layer III stereo), and the
 `AUDIO` frames state what the bytes are (MP3 output width 16). The old fixture
 set declared a mono/stereo split derived from Discogs' pressing notes; once
 real audio exists, the encoder is the authority, not the pressing
-description. A recording that is genuinely mono would be encoded `-ac 1` and
-the census would show it.
+description. A recording that is genuinely mono would be encoded mono
+(channel count 1) by the same path and the census would show it.
 
 **What the seed guarantees, and what absence still means.**
 
@@ -1765,9 +1769,10 @@ against `fixtures/audio/mp3/<sha256>.mp3` by
 `tools/rust/tests/test_author.rs::committed_master_carries_the_vendored_audio`,
 which also recomputes the digest.
 
-**Rights.** These are commercial masters located through Discogs' video links
-and transcoded to a development fixture format. The pack references them by
-content hash; shipping them is a licensing decision, not an engineering one
+**Rights.** These are commercial masters located through Discogs' video links,
+decoded with `ffmpeg` and encoded with the owned `lib-mp3` encoder to a
+development fixture format. The pack references them by content hash;
+shipping them is a licensing decision, not an engineering one
 (`picauthor fetch`, "Rights" §12.2). The bytes under
 `fixtures/audio/mp3/` are gitignored for that reason — the manifest, the
 selection and the provenance are committed, the masters are not.

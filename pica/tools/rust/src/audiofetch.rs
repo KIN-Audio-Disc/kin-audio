@@ -5,9 +5,12 @@
 //!
 //! Discovery is offline and reproducible: Discogs releases carry a `videos[]`
 //! array and the recorded fixtures under `fixtures/discogs/` already contain
-//! it. Only the download itself touches the network (`yt-dlp` → `ffmpeg` →
-//! `ffprobe`, shelled out with `std::process::Command` exactly as the Python
-//! tool did), and the master it updates is the JSONL master.
+//! it. Only the download itself touches the network: `yt-dlp` fetches the
+//! source stream, `ffmpeg` decodes it to raw interleaved S16 PCM (arbitrary
+//! container/codec), the owned kin-lib `mp3` engine encodes that PCM
+//! (MPEG-1 Layer III CBR, `mp3::encode` — no LAME sidecar), and `ffprobe`
+//! verifies the result. The external tools are shelled out with
+//! `std::process::Command`; the master it updates is the JSONL master.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -26,6 +29,11 @@ pub const CODEC: &str = "MP3";
 pub const SAMPLE_RATE: i64 = 44100;
 pub const CHANNELS: i64 = 2;
 pub const BITRATE: &str = "128k";
+/// The owned encoder's constant bitrate in kbps (the numeric `BITRATE`).
+pub const BITRATE_KBPS: u32 = 128;
+/// Encoder priming samples before input sample 0 (`mp3` crate contract): the
+/// encoded MP3 decodes `ENCODER_DELAY_SAMPLES` frames ahead of the source.
+pub const ENCODER_DELAY_SAMPLES: usize = mp3::ENCODER_DELAY_SAMPLES;
 
 /// Provenance `note` text (frozen: the committed `provenance.json` carries it).
 pub const PROVENANCE_NOTE: &str =
@@ -718,7 +726,7 @@ pub fn cmd_attach(master: &mut Master, master_path: &Path) -> i32 {
 }
 
 // --------------------------------------------------------------------------
-// fetch: yt-dlp -> ffmpeg -> ffprobe
+// fetch: yt-dlp -> ffmpeg (decode to PCM) -> lib-mp3 (encode) -> ffprobe
 // --------------------------------------------------------------------------
 
 fn which(tool: &str) -> Result<PathBuf, String> {
@@ -804,23 +812,24 @@ fn download(url: &str, workdir: &Path) -> Result<(PathBuf, DownloadMeta), String
     Err(format!("yt-dlp reported success but wrote nothing for {url}"))
 }
 
-/// Produce exactly the format the AUDIO frame declares.
-fn transcode(src: &Path, dst: &Path) -> Result<(), String> {
+/// Produce exactly the format the AUDIO frame declares: `ffmpeg` decodes the
+/// downloaded source to raw interleaved S16 PCM, then the owned kin-lib
+/// `mp3` encoder (`mp3::encode`) writes the CBR MPEG-1 Layer III stream.
+/// Returns the number of source PCM frames fed to the encoder.
+fn transcode(src: &Path, dst: &Path) -> Result<usize, String> {
     let ff = which("ffmpeg")?;
     let output = Command::new(&ff)
-        .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+        .args(["-hide_banner", "-loglevel", "error", "-i"])
         .arg(src)
         .args([
             "-ac",
             &CHANNELS.to_string(),
             "-ar",
             &SAMPLE_RATE.to_string(),
-            "-c:a",
-            "libmp3lame",
-            "-b:a",
-            BITRATE,
+            "-f",
+            "s16le",
+            "-",
         ])
-        .arg(dst)
         .output()
         .map_err(|error| format!("ffmpeg failed:\n{error}"))?;
     if !output.status.success() {
@@ -830,7 +839,31 @@ fn transcode(src: &Path, dst: &Path) -> Result<(), String> {
             tail_chars(stderr.trim(), 600)
         ));
     }
-    Ok(())
+    let frame_bytes = 2 * CHANNELS as usize;
+    if output.stdout.len() % frame_bytes != 0 {
+        return Err(format!(
+            "refusing: ffmpeg produced {} bytes of S16 PCM, not a whole number of {} ch frames",
+            output.stdout.len(),
+            CHANNELS
+        ));
+    }
+    let pcm: Vec<i16> = output
+        .stdout
+        .chunks_exact(2)
+        .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let frames = pcm.len() / CHANNELS as usize;
+    let config = mp3::EncodeConfig::new(
+        SAMPLE_RATE as u32,
+        BITRATE_KBPS,
+        CHANNELS as u8,
+    );
+    let mut encoded = vec![0u8; mp3::encode_bound(frames)];
+    let written = mp3::encode(config, &pcm, &mut encoded)
+        .map_err(|status| format!("mp3 encode failed: {status}"))?;
+    std::fs::write(dst, &encoded[..written])
+        .map_err(|error| format!("{}: {error}", dst.display()))?;
+    Ok(frames)
 }
 
 struct ProbeFacts {
@@ -1093,8 +1126,20 @@ pub fn cmd_fetch_paths(
                 }
             };
             let tmp_mp3 = workdir.join("out.mp3");
-            transcode(&source, &tmp_mp3)?;
+            let source_frames = transcode(&source, &tmp_mp3)?;
             let facts = probe(&tmp_mp3)?;
+            // `ffprobe` reports the decoded MP3's duration, which spans the
+            // `ENCODER_DELAY_SAMPLES` priming frames, the zero-padded last
+            // input frame and the flush frame. The catalog duration is the
+            // source audio's: remove that encoder padding.
+            let decoded_samples = mp3::encode_frame_count(source_frames) as i64
+                * mp3::ENCODE_INPUT_FRAMES_PER_FRAME as i64;
+            let tail_samples = decoded_samples
+                .saturating_sub(ENCODER_DELAY_SAMPLES as i64)
+                .saturating_sub(source_frames as i64);
+            let padding_s =
+                (ENCODER_DELAY_SAMPLES as i64 + tail_samples) as f64 / facts.sample_rate as f64;
+            let duration_s = (facts.duration_s - padding_s).max(0.0);
             let digest = sha256_file(&tmp_mp3)?;
             let final_path = mp3_dir.join(format!("{digest}.mp3"));
             if final_path.is_file() {
@@ -1127,7 +1172,7 @@ pub fn cmd_fetch_paths(
                 rows::set(
                     row,
                     "duration_s",
-                    rows::int(std::cmp::max(1, facts.duration_s.round_ties_even() as i64)),
+                    rows::int(std::cmp::max(1, duration_s.round_ties_even() as i64)),
                 );
             }
             master.write_jsonl(master_path)?;
@@ -1173,7 +1218,7 @@ pub fn cmd_fetch_paths(
                         ("bitrate", rows::str_value(BITRATE)),
                     ]),
                 ),
-                ("duration_s", rows::float(facts.duration_s)),
+                ("duration_s", rows::float(duration_s)),
                 ("bytes", rows::int(size)),
                 ("note", rows::str_value(PROVENANCE_NOTE)),
             ]);
@@ -1183,7 +1228,7 @@ pub fn cmd_fetch_paths(
                 "             -> {} ({} B, {:.1}s, {} ch)",
                 chars_take(&digest, 12),
                 size,
-                facts.duration_s,
+                duration_s,
                 facts.channels
             );
             Ok(())
