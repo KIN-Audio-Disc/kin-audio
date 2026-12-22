@@ -16,7 +16,8 @@ clock.
 | `src/reader.c` | record walk + frame iteration (unknown ids skipped by size) + typed getters |
 | `src/art.c` | the release art accessor: copy `2*w*h` RGB444 bytes for MEDALLION or TILE, or refuse (missing / malformed / too-small cap) |
 | `src/audio.c` | the AUDIO accessor: codec, channels, bits_per_sample, sample rate (bare Hz) and the audio asset id for one record; refuses missing / malformed / repeated frames with no fallback |
-| `tools/picapack/picapack.py` | the deterministic host packer (master JSON/JSONL/SQLite → byte-identical pack) |
+| `tools/rust/` | the owned Rust packer workspace (`kin-picapack`): library + `picapack` binary over the sibling `kin-lib` rlibs, `cargo test --locked` (`tools/rust/README.md`) |
+| `tools/picapack/picapack.py` | the Python packer — kept until the Rust packer reproduces the JPEG cover goldens (`tools/rust/README.md`, "Parity status and the named `lib-jpeg` gap") |
 | `tools/picauthor/picauthor.py` | the SQLite master-catalog authoring path: numbered migrations, JSONL review surface, fixture-first Discogs seeder, pre-pack gates (`tools/picauthor/README.md`) |
 | `tools/picauthor/migrations/0001_initial.sql` | the frozen initial master schema: artist, work, recording, release, release_track, asset (sha256), controlled tag vocabulary, typed identifier columns |
 | `fixtures/master.sample.json` | the sample master the packer selftest packs twice |
@@ -32,7 +33,7 @@ clock.
 | `docs/ART.md` | **pointer** to `docs/CATALOG.md` §13 — release art (the two sizes, RGB444, dither-at-blit, why neither size is derived from the other, the pipeline, the measured cost) moved there |
 | `docs/AUDIO.md` | **pointer** to `docs/CATALOG.md` §14 — the AUDIO frame (fields and units, the two-value codec enum, the refusal table, the packer's derived values, the census) moved there |
 | `docs/AUDIO-ASSETS.md` | **pointer** to `docs/CATALOG.md` §15 — where the audio BYTES live (the id rule, the manifest, one key two media, resolving an id without re-hashing) moved there |
-| `tests/` | `reader-core`, `bounds-overflow`, `forward-frames`, `test_art`, `test_audio`, `pack-layout` (the one `picapack.py --selftest` runner), `library-purity`, `test_author.py`, `test_audio_authoring.py` (authoring path) and `test_art_manifest.py` (art address/manifest from the wire) |
+| `tests/` | `reader-core`, `bounds-overflow`, `forward-frames`, `test_art`, `test_audio`, `pack-layout` (the one `picapack.py --selftest` runner), `library-purity`, `test_author.py`, `test_audio_authoring.py` (authoring path) and `test_art_manifest.py` (art address/manifest from the wire); the Rust workspace's own rows are `pica-rust` and `pica-rust-cli` |
 
 v3 is a fixed core (36 bytes per record: what every row draw needs) plus a
 per-record frame section of `(id u16, size u16, payload)` — ID3-derived. An
@@ -82,6 +83,7 @@ cd kin-engines/pica
 cmake --preset host-debug && cmake --build --preset host-debug
 ctest --preset host-debug
 python3 tools/picapack/picapack.py --selftest
+cd tools/rust && cargo test --locked && cargo run --locked -- --selftest
 ```
 
 The packer refuses (named reason, non-zero exit): duplicate ISRC, a track

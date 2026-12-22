@@ -9,6 +9,22 @@ the v3 wire amendment**: `docs/CATALOG.md` §7.5/§13 remain the wire authority;
 this contract decides which bytes may enter the existing crop → box → RGB444
 pipeline. No new frame, artefact size or cover wire field is introduced.
 
+## Rust port status (ADR 0007 WP-C)
+
+The contract is also implemented in Rust at `tools/rust/src/ingest.rs` (same
+contract id, same 13 refusal names, same header parsers, same policy) over the
+owned `kin-lib` decoders `lib-jpeg`, `lib-png` and `lib-webp` instead of
+Pillow. Its gate is `cargo test --locked` in `tools/rust` (`tests/test_cover_ingest.rs`).
+
+**Byte parity today:** PNG and WebP — all six committed
+`fixtures/cover-ingest/golden/` files reproduce byte for byte. **JPEG — OPEN:**
+the pinned `lib-jpeg` refuses the ten vendored 600x600 progressive 4:4:4
+masters (`MAX_FALLBACK_BLOCKS = 4096`) and is not byte-identical to libjpeg on
+the images it does decode (integer Loeffler IDCT + nearest-neighbour chroma
+vs libjpeg's IDCT + fancy upsampling). The Python implementation and
+`requirements.txt` (Pillow) therefore stay until that gap closes; the full
+statement and the pinned digests are in `tools/rust/README.md`.
+
 ## Why a separate admission step
 
 `Image.open()` will happily decode a file whose name says `.jpg` but whose

@@ -88,6 +88,32 @@ if(PICA_BUILD_TESTS)
   # without it must fail rather than silently drop the pack and authoring rows.
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
+  # Cargo is required for the same reason: the Rust packer workspace
+  # (tools/rust, linking the sibling kin-lib rlibs) is a gate row, not an
+  # optional extra. It keeps its build output under pica/build/rust through
+  # tools/rust/.cargo/config.toml.
+  find_program(CARGO NAMES cargo REQUIRED)
+  set(KIN_PICAPACK_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/picapack")
+
+  # Rust packer workspace: unit/integration tests over kin-lib rlibs, CLI
+  # parity and the committed goldens.
+  add_test(NAME pica-rust
+    COMMAND ${CARGO} test --locked
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust)
+
+  # CLI golden row: selftest, byte-identical sample pack (sha256 pinned against
+  # the Python packer), check, the named budget refusal and the untouched
+  # committed catalog.seed.pack golden.
+  add_test(NAME pica-rust-cli
+    COMMAND ${CMAKE_COMMAND}
+      -DBIN=${KIN_PICAPACK_BIN}
+      -DSAMPLE_MASTER=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/master.sample.json
+      -DSAMPLE_PACK_SHA=6fd0dbc8c1d57bf3d43869a95893a5654144ea4173a715b0a498bb3061625797
+      -DSEED_PACK=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.seed.pack
+      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_cli.cmake)
+  set_tests_properties(pica-rust-cli PROPERTIES DEPENDS pica-rust)
+
   # ONE runner for the packer's --selftest (byte-identical repack + named
   # refusals + budget, §7 gates): tests/test_pack.py::PackTest.setUpClass,
   # registered with CTest as `pack-layout` below. Its companion test
