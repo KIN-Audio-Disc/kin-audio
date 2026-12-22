@@ -84,27 +84,27 @@ if(PICA_BUILD_TESTS)
       -DINC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/include
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_purity.cmake)
 
-  # Python is a required gate dependency, not an optional extra: a configure
-  # without it must fail rather than silently drop the pack and authoring rows.
-  find_package(Python3 COMPONENTS Interpreter REQUIRED)
-
-  # Cargo is required for the same reason: the Rust packer workspace
-  # (tools/rust, linking the sibling kin-lib rlibs) is a gate row, not an
-  # optional extra. It keeps its build output under pica/build/rust through
-  # tools/rust/.cargo/config.toml.
+  # Cargo is required: the Rust workspace (tools/rust, linking the sibling
+  # kin-lib rlibs) is the gate row — the packer (`picapack`) AND the JSONL
+  # authoring path (`picauthor`) are Rust, with no Python runtime and no
+  # Pillow oracle anywhere in the pica gate. The workspace keeps its build
+  # output under pica/build/rust through tools/rust/.cargo/config.toml.
   find_program(CARGO NAMES cargo REQUIRED)
   set(KIN_PICAPACK_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/picapack")
+  set(KIN_PICAUTHOR_BIN "${CMAKE_CURRENT_SOURCE_DIR}/build/rust/debug/picauthor")
 
-  # Rust packer workspace: unit/integration tests over kin-lib rlibs, CLI
-  # parity and the committed goldens.
+  # Rust workspace: unit/integration tests over kin-lib rlibs (the packer, the
+  # cover-ingest contract, the JSONL authoring path, the art manifest) and the
+  # committed goldens.
   add_test(NAME pica-rust
     COMMAND ${CARGO} test --locked
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust)
 
-  # CLI golden row: selftest (no GAP line, nine cover-ingest goldens), the
-  # byte-identical sample pack (sha256 pinned against the Python packer), the
-  # byte-identical seeded catalog pack over the JPEG cover masters, check, the
-  # named budget refusal and the unchanged catalog.seed.pack golden.
+  # CLI golden row for the Rust packer: selftest (no GAP line, nine cover-ingest
+  # goldens), the byte-identical sample pack (sha256 pinned against the retired
+  # Python packer), the byte-identical seeded catalog pack over the JPEG cover
+  # masters, check, the named budget refusal and the unchanged catalog.seed.pack
+  # golden.
   add_test(NAME pica-rust-cli
     COMMAND ${CMAKE_COMMAND}
       -DBIN=${KIN_PICAPACK_BIN}
@@ -118,26 +118,25 @@ if(PICA_BUILD_TESTS)
       -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_cli.cmake)
   set_tests_properties(pica-rust-cli PROPERTIES DEPENDS pica-rust)
 
-  # ONE runner for the packer's --selftest (byte-identical repack + named
-  # refusals + budget, §7 gates): tests/test_pack.py::PackTest.setUpClass,
-  # registered with CTest as `pack-layout` below. Its companion test
-  # test_selftest_names_every_refusal asserts the selftest's refusal markers.
-  # There is deliberately no `pack-determinism` row: a second CTest row would
-  # execute the same subprocess twice, not prove anything twice.
-
-  # Spec-level parse of the real packer output (struct only, no packer code),
-  # and the CTest registration of the selftest runner above.
-  add_test(NAME pack-layout
-    COMMAND ${Python3_EXECUTABLE} -m unittest -v test_pack
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-
-  # Authoring gates: the picauthor selftest, AUDIO descriptor seed/wire path,
-  # and the published art manifest. They were manual-only (`cd tests &&
-  # python3 -m unittest -v ...`); now they run from that same directory in CI,
-  # using the interpreter CMake found. No `if(Python3_FOUND)` skip path.
-  foreach(_module IN ITEMS test_author test_audio_authoring test_art_manifest)
-    add_test(NAME ${_module}
-      COMMAND ${Python3_EXECUTABLE} -m unittest -v ${_module}
-      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-  endforeach()
+  # CLI golden row for the Rust authoring path (`picauthor`, the JSONL master):
+  # selftest green, the golden pack over catalog.seed.jsonl, the byte-identical
+  # manifest + art artefacts, seed -> export == master.seed.jsonl, the full
+  # seed-all -> prune -> attach -> export pipeline == catalog.seed.jsonl, and the
+  # named refusals (SQLite `--db`/`migrate`/`.db`, the dropped `--online`, the
+  # budget).
+  add_test(NAME picauthor-cli
+    COMMAND ${CMAKE_COMMAND}
+      -DBIN=${KIN_PICAUTHOR_BIN}
+      -DSEED_JSONL=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.seed.jsonl
+      -DSEED_PACK=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.seed.pack
+      -DSEED_PACK_SHA=a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b
+      -DSEED_MASTER=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/master.seed.jsonl
+      -DMANIFEST=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/catalog.assets.json
+      -DART_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/art
+      -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/discogs/kind-of-blue.json
+      -DDISCOGS_DIR=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/discogs
+      -DSELECTION=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/audio/selection.json
+      -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/rust/ctest_picauthor.cmake)
+  set_tests_properties(picauthor-cli PROPERTIES DEPENDS pica-rust)
 endif()

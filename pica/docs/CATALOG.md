@@ -9,8 +9,8 @@ parameter set, the header wire `version` is **3**, project `pica` 3.0.0,
 and v2 packs are refused). This document is the wire contract for the v3
 packed catalog (fixed core + skippable ID3-style frames). The C reader
 (`include/pica/pica.h`, `src/catalog.c`, `src/reader.c`, `src/art.c`,
-`src/audio.c`) and the host packer (`tools/picapack/picapack.py`) match it
-byte for byte. Change nothing here without a format-version bump and an
+`src/audio.c`) and the host tooling (`tools/rust`: the `picapack` packer and
+the `picauthor` JSONL authoring path) match it byte for byte. Change nothing here without a format-version bump and an
 owner sign-off — the changes are recorded in §10, §11 and §11.1. The wire
 header's `version` is `3`; v3 readers accept v3 only and refuse v2 packs
 with `PICA_ERR_VERSION` (§11.1).
@@ -54,7 +54,8 @@ is why the two halves drifted against each other twice.
 One block. These are the only figures this document permits for the shipped
 image; they were measured from this tree (§12.8 and §13.6 give the two
 commands that reproduce the section table, and `shasum -a 256` the digest).
-`tests/test_pack.py` rejects every retired figure and requires these.
+`tools/rust/tests/test_pack.rs` (`committed_docs_pin_the_shipped_image`) rejects
+every retired figure and requires these.
 
 ```
 fixtures/catalog.seed.pack        676,908 B
@@ -492,8 +493,8 @@ art bill scale with the track count, and the per-release table makes it a
 function of the release count. The image totals of that transition belong to
 the 16- and 20-release artefacts this repository no longer ships — quoting
 them here would describe a pack nothing in the tree builds, and
-`tests/test_pack.py` refuses those literals outright (see the comment on
-`STALE_DOC_LITERALS`). Today: 1,150 B of record section and 673,964 B of art
+`tools/rust/tests/test_pack.rs` refuses those literals outright (see the
+`STALE` list in `committed_docs_pin_the_shipped_image`). Today: 1,150 B of record section and 673,964 B of art
 for ten records over ten releases — the measurements at the top of this file.
 
 ## 11. Amendment record — the AUDIO frame is added
@@ -584,7 +585,7 @@ fallback it existed to test.
 
 **Codec enum and bit depths** are stated once in §7.6 and mirrored in
 `include/pica/pica.h` (`PICA_AUDIO_CODEC_*`, `PICA_AUDIO_BITS_MP3`) and
-`tools/picapack/picapack.py` (`AUDIO_BITS_BY_CODEC`).
+`tools/rust/src/audio.rs` (`legal_bits`).
 
 **What the golden cost.** The shipped pack has ten MP3 records, so each
 record carries one 16-byte `AUDIO` frame: records+frames is 1,150 B and the
@@ -617,7 +618,7 @@ verified and seeded — they are simply not in the shipped image.
 Why not all 213 tracks: a 20-release pack is a different artefact with a
 different art bill (each release costs 67,396 B of art), and vendoring 213
 commercial masters instead of ten is a licensing decision, not an engineering
-step (`tools/picauthor/audio_fetch.py`, "RIGHTS"). The ten-song catalog is
+step (`picauthor fetch`, "Rights" in §12.2). The ten-song catalog is
 the subset that proves the whole chain: content address -> eMMC -> decode ->
 ring buffer -> I2S.
 
@@ -696,59 +697,55 @@ files under `fixtures/audio/mp3/` are gitignored bytes.
 into the shipped catalog, and all three are part of the recipe:
 
 ```bash
-python3 tools/picauthor/audio_fetch.py select --db cat.db --limit 10 \
+picauthor select --master cat.jsonl --limit 10 \
         --out fixtures/audio/selection.json   # track <-> Discogs video
-python3 tools/picauthor/audio_fetch.py fetch  --db cat.db \
+picauthor fetch  --master cat.jsonl \
         --selection fixtures/audio/selection.json   # download, attach
-python3 tools/picauthor/audio_fetch.py prune  --db cat.db \
+picauthor prune  --master cat.jsonl \
         --selection fixtures/audio/selection.json   # keep only those tracks
 ```
 
 `prune` deletes the unselected `release_track` rows, then the recordings,
 works, releases, covers, tags and artists that nothing references any more,
 and prints a count per step; `--dry-run` prints the same counts without
-writing. It refuses to finish if `PRAGMA foreign_key_check` reports anything.
-After it runs, `export` writes the review surface that is committed.
+writing. The master is the JSONL file (`picauthor` mutates it in memory and
+writes it back canonically), and `check` is the gate that refuses orphans
+before packing. After `prune` and `attach`, `export` writes the review surface
+that is committed.
 
 The audio descriptor on each surviving recording is `fetch`'s ffprobe result,
 not the pressing description: A Love Supreme's fixture marks the medium
 `Mono`, the vendored transcode is stereo, and the wire states what a decoder
-will receive. `tests/test_pack.py::test_discogs_pressings_do_not_override_the_encoded_channels`
-pins that disagreement so it cannot change silently.
+will receive. `tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded`
+pins the wire descriptor against the recorded provenance, so that disagreement
+cannot change silently.
 
 ### 12.4 Fixture-first: the network rule
 
-- `seed` and `seed-all` run **offline by default**. No socket opens unless
-  `--online` is passed (the selftest proves this with sockets blocked).
-- `--online` exists for exactly one job: recording a fixture that does not
-  exist yet. `seed-all --online` fetches only the **missing**
-  `fixtures/discogs/seed-<slug>.json` files, writes each response
-  **verbatim**, verifies artist/title against `SEED_CATALOG`, then seeds the
-  DB from the fixtures like an offline run. Pass `--refresh` to re-record
-  an existing fixture (it is otherwise kept as-is, so routine runs never
-  drift with Discogs edits).
-- Every later run — review, export, pack, CI, firmware builds — reads the
+- The host tool is **offline only**. `picauthor` opens no socket at all: the
+  Python `--online` fetch was dropped when SQLite was dropped, and `--online`
+  is refused by name. The recorded fixtures under `fixtures/discogs/` are
+  committed inputs.
+- Recording a **new** fixture is an operator step outside the host tool: fetch
+  `https://api.discogs.com/releases/<id>` with `curl` (token in the
+  environment, never in a file), verify the artist/title against the table
+  above, and commit the response **verbatim** as
+  `fixtures/discogs/seed-<slug>.json`. `seed-all` then picks it up offline.
+- Every run — review, export, pack, CI, firmware builds — reads the
   fixtures. There is no live fallback and no cache to expire.
 
-**Rate limit.** Authenticated Discogs quota is **60 requests/minute**. The
-seeder spaces online requests ~2 seconds apart and sends a descriptive
-`User-Agent`. A **429 is a stop, not a retry storm**: the run records nothing
-further, seeds whatever is already on disk, and exits 3. Re-run later;
-missing fixtures are picked up then.
+**Rate limit.** Authenticated Discogs quota is **60 requests/minute**. When
+recording a new fixture by hand, space requests ~2 seconds apart and send a
+descriptive `User-Agent`. A **429 is a stop, not a retry storm**: wait and
+resume later.
 
 **The token is environment-only.** The Discogs token lives in the operator's
 environment as `DISCOGS_TOKEN`. It is **never written to any file**: not a
-fixture, not a log, not a README, not the pack. `--online` without it is a
-hard error. Provenance check (run any time; prints counts only, never the
-token):
+fixture, not a log, not a README, not the pack. The host tool never reads it.
+Provenance check (run any time; prints a count only, never the token):
 
 ```bash
-python3 -c "
-import os, glob
-tok = os.environ['DISCOGS_TOKEN']
-n = sum(open(p,'rb').read().count(tok.encode()) for p in
-    glob.glob('fixtures/**/*', recursive=True))
-print('token hits in fixtures:', n)"
+grep --recursive -lF "$DISCOGS_TOKEN" fixtures/ | wc -l    # expect 0
 ```
 
 Result on the committed tree: `0`.
@@ -820,7 +817,7 @@ Every number below is reproducible from the committed tree, offline.
 
 Recorded fixtures → the full 20-album seed (the input to the prune):
 
-- `seed-all` into two fresh DBs → `export` → `cmp`: identical, `2,243 lines`
+- `seed-all` into two fresh JSONL masters → `export` → `cmp`: identical, `2,243 lines`
   (header + 2,242 rows), `213` `release_track` rows,
   `sha256 989d76ef2649f03e0fa718b09508be196fcba2ce9153ffaf7af0d1547f170307`.
   It does **not** match the committed `catalog.seed.jsonl` — that is the
@@ -834,7 +831,7 @@ Recorded fixtures → the full 20-album seed (the input to the prune):
   all twenty of that unshipped master's covers are vendored in
   `fixtures/cover/`, so a current pack of it cannot be reproduced from this
   tree without regenerating covers. Its byte totals are deliberately not
-  quoted; `tests/test_pack.py` refuses the retired literals by name. The
+  quoted; `tools/rust/tests/test_pack.rs` refuses the retired literals by name. The
   shipped image's size and digest are in the measurements block at the top of
   this file, and they are the only figures `README.md` and `docs/BUDGET.md`
   may state.
@@ -844,9 +841,9 @@ Shipped ten-song golden (what is committed today):
 - The pipeline `seed-all` → `prune` → attach the recorded audio → `export`
   reproduces `fixtures/catalog.seed.jsonl` byte for byte:
   `165 rows`, `sha256 c65219ef137adc82437e89e7620ec6fcfa91d0ac9d42d87d54df3bed5c733eb3`.
-  `tests/test_audio_authoring.py::test_committed_master_equals_the_pipeline`
-  runs it, with the download's effect replayed from
-  `fixtures/audio/provenance.json` (the only step that needs the network).
+  `tools/rust/tests/test_author.rs::seed_all_reseed_is_idempotent_and_pipeline_reproduces_the_committed_catalog`
+  runs it (`seed-all` → `prune` → `attach`, which replays
+  `fixtures/audio/provenance.json`; only `fetch` itself touches the network).
 - `sha256 a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b`
   for the pack, identical from independent packs, and
   `picapack check fixtures/catalog.seed.jsonl fixtures/catalog.seed.pack`
@@ -854,7 +851,7 @@ Shipped ten-song golden (what is committed today):
 
 ### 12.8 Pack section sizes and budget
 
-Shipped image (10 releases, 10 tracks) — `picauthor pack --jsonl
+Shipped image (10 releases, 10 tracks) — `picauthor pack --master
 fixtures/catalog.seed.jsonl`, re-measured at the top of this file:
 
 ```
@@ -909,7 +906,7 @@ Consequences to know before running the loop:
   (codec 1..7 with asset 0, named reason) because `seed-all`'s raw fixtures
   carry no audio assets; attach audio or declare `NONE` first. A master with
   audio attached packs against the DEFAULT storage budget
-  (`picapack.DEFAULT_BUDGET` = 8,388,608 B); it fails the HARDWARE window only
+  (`DEFAULT_BUDGET` in `tools/rust/src/pack.rs` = 8,388,608 B); it fails the HARDWARE window only
   when you ask for it explicitly, `--budget 1179648` (`APP_MAX_SIZE = 0x00530000 - 0x00410000`, `AP510DL_TEMPLATE/tools/ap510l_flash.py:21-23`), and
   then it says `refused: pack <n> bytes exceeds budget <b> bytes`. Write the
   command with the budget you mean: an unqualified `pack` does not fail on a
@@ -920,9 +917,9 @@ Consequences to know before running the loop:
      which is room for about seven more releases at today's geometry
      (§12.8), each needing its own vendored master;
   2. **shrink the art geometry** — e.g. medallion 176→160, tile 52→48:
-     it costs one line at `tools/picapack/picapack.py` (`ART_KINDS`), the
+     it costs one line at `tools/rust/src/cover.rs` (`ART_KINDS`), the
      §13.2 and §13.6 numbers, `tests/test_art.c`, the pinned sizes in
-     `tests/test_pack.py` and the prose in `include/pica/pica.h`; every cover
+     `tools/rust/tests/test_pack.rs` and the prose in `include/pica/pica.h`; every cover
      renders 16 px smaller on the detail face (this was tried at 144/48 and
      reverted: `leafos/src/pack.c:385-386` has no scaler);
   3. **split the catalog across two images** — a format/reader change.
@@ -931,24 +928,29 @@ Consequences to know before running the loop:
 
 1. Find the release id (`database/search`, prefer an entry whose tracklist
    carries durations for every audio track).
-2. Add `{slug, release_id, artist, title}` to `SEED_CATALOG` in
-   `tools/picauthor/picauthor.py`.
-3. Run `picauthor --db master.db seed-all --online` (token in the
-   environment). The fixture lands verbatim; artist/title are verified
-   before it is recorded.
-4. Re-run offline: `seed-all`, then `audio_fetch select --limit N` (matching
-   the track to a video recorded in the fixture) and `fetch`, then `prune`,
-   then `export`. Commit the new `seed-<slug>.json`, the regenerated
-   `catalog.seed.jsonl`, `fixtures/audio/mp3/<sha256>.mp3`,
-   `fixtures/audio/provenance.json` and `catalog.seed.pack`.
+2. Record the fixture as `fixtures/discogs/seed-<slug>.json`: fetch
+   `https://api.discogs.com/releases/<id>` with `curl` (token in the
+   environment), verify the artist/title against the table above, and commit
+   the response verbatim. The seeder discovers every `seed-*.json` in sorted
+   order — there is no in-tool catalog list any more.
+3. Run `picauthor seed-all --master master.jsonl` (offline). The fixture is
+   read verbatim.
+4. Then `picauthor select --master master.jsonl --limit N` (matching the track
+   to a video recorded in the fixture), `picauthor fetch --master master.jsonl`,
+   `picauthor prune --master master.jsonl`, `picauthor attach --master
+   master.jsonl` (replays the recorded provenance offline) and `picauthor
+   export --master master.jsonl -o fixtures/catalog.seed.jsonl`. Commit the new
+   `seed-<slug>.json`, the regenerated `catalog.seed.jsonl`,
+   `fixtures/audio/mp3/<sha256>.mp3`, `fixtures/audio/provenance.json` and
+   `catalog.seed.pack`.
 5. **Regenerate `fixtures/catalog.assets.json` with
-   `audio_fetch.py manifest --db <store>`** (§15.2 — it is derived, never
-   hand-edited). `audio_fetch fetch` inserts the store's `asset` row and
-   rewrites the recording's audio columns; `prune` deletes the rows nothing
-   references. Add the entry for the new digest and delete entries for songs
-   that left. The gates hold the id/sha relation to the wire
-   (`tests/test_pack.py::test_frame_asset_agrees_with_the_core`); they do not
-   notice a stale human-readable row for an id no record names.
+   `picauthor manifest --master fixtures/catalog.seed.jsonl`** (§15.2 — it is
+   derived, never hand-edited). `picauthor fetch` inserts the master's `asset`
+   row and rewrites the recording's audio columns; `prune` deletes the rows
+   nothing references. Add the entry for the new digest and delete entries for
+   songs that left. The gates hold the id/sha relation to the wire
+   (`tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded`);
+   they do not notice a stale human-readable row for an id no record names.
 6. Check the pack fits **before** committing: the ceiling for the opt-in
    inline path is 1,179,648 B, the shipped image occupies 676,908 B of it,
    and each release costs 67,396 B of art. A `pack` that refuses is the
@@ -957,11 +959,12 @@ Consequences to know before running the loop:
    recorded album cannot ship, leave it in §12.9 with the reason. Never
    hand-edit a fixture, and never re-encode a vendored file in place: its
    name IS its digest, so a different byte stream is a different asset.
-8. Run the gate: `cd tests && python3 -m unittest discover -s tests`. The doc
-   pins (`tests/test_pack.py::CommittedDocsTest`) fail if a document in
-   `SHIPPED_IMAGE_DOCS` still quotes a retired figure or omits the shipped
-   one, and `test_docs_outside_the_write_set_are_the_ones_that_drift` names
-   any document outside that tuple that starts quoting one.
+8. Run the gate: `cd pica && cmake --preset host-debug && cmake --build
+   --preset host-debug && ctest --preset host-debug`. The doc pins
+   (`tools/rust/tests/test_pack.rs::committed_docs_pin_the_shipped_image`)
+   fail if `README.md`, `docs/BUDGET.md` or `docs/CATALOG.md` still quotes a
+   retired figure or omits the shipped one, and they check every other
+   `docs/*.md` for a retired figure.
 
 ## 13. Release art
 
@@ -1004,7 +1007,7 @@ would have cost 10.65x the pixels for the same 20 pictures.
 
 Both are stored **RGB444**, one `u16` little-endian per pixel,
 `(r << 8) | (g << 4) | b`, each nibble `0..15`. No stored channel has a bit
-above bit 11 (`v <= 0x0FFF`); `tests/test_art.c` and `tests/test_pack.py` both
+above bit 11 (`v <= 0x0FFF`); `tests/test_art.c` and `tools/rust/tests/test_pack.rs` both
 assert that against the bytes on the wire.
 
 Why 4 bits per channel: the panel is RGB222 (`leafos` CATALOG.md §3.6), so
@@ -1038,7 +1041,7 @@ second time on the panel — two ordered-dither passes over an
 already-quantised image, which turns a cover into noise — so the packer has no
 dither stage at all, by design and by exclusion.
 
-`tests/test_pack.py` and `picapack --selftest` check this from the bytes: every
+`tools/rust/tests/test_pack.rs` and `picapack --selftest` check this from the bytes: every
 artefact must contain pixels that are **not** RGB222 panel levels (a stored
 dither, or stored panel levels, would fail), and the generated stand-in's large
 flat areas must come back exactly flat (a dither pass would make them noisy).
@@ -1058,7 +1061,7 @@ Consequences, all of them deliberate:
 
 - The **tile is not a crop** of the medallion and **not its resize**: the two
   never share a source sample grid, and the format defines no rescale anywhere.
-  `tests/test_pack.py::test_tile_is_not_derived_from_the_medallion` compares
+  `tools/rust/tests/test_pack.rs::the_committed_tile_is_not_derived_from_the_medallion` compares
   the stored tile against both candidates (the centre 52x52 crop of the
   medallion, and a nearest-neighbour 176 -> 52 resize) and requires it to
   differ from both.
@@ -1070,12 +1073,14 @@ Consequences, all of them deliberate:
   detail the medallion exists to show) and because it would make the second
   size a lie about its own resolution.
 
-The pipeline is `art_payload()` in `tools/picapack/picapack.py`: stage 1 decodes
-the vendored JPEG with declared Pillow/libjpeg (`requirements.txt`); stages 2
-and 3 are integer-only — exact box downscale and `(v * 15 + 127) // 255` per
-channel, no float, no RNG, no clock. The decoder version is pinned, so the
-committed art bytes are re-derivable; changing it is a deliberate re-baseline
-of `catalog.seed.pack` and the published art files.
+The pipeline is `art_payload()` in `tools/rust/src/cover.rs`: stage 1 decodes
+the vendored JPEG with the owned `lib-jpeg` 0.3.0 (libjpeg-exact pixel path:
+islow IDCT, fancy chroma upsampling, fixed-point YCbCr — no Pillow anywhere in
+the gate); stages 2 and 3 are integer-only — exact box downscale and
+`(v * 15 + 127) // 255` per channel, no float, no RNG, no clock. The committed
+art bytes are re-derived from the ten vendored masters byte for byte, so the
+goldens are re-derivable; changing the decoder is a deliberate re-baseline of
+`catalog.seed.pack` and the published art files.
 
 Determinism: the whole pipeline is a pure function of the 32-byte hash, the
 entry order is `release_id` ascending, and within an entry the kinds are
@@ -1111,21 +1116,19 @@ against a sentinel-filled buffer, never a zero-filled one.
 
 ### 13.6 The shipped catalog, measured
 
-Regenerate and check (the committed pack is a golden — `pack-layout` fails if
-it drifts):
+Regenerate and check (the committed pack is a golden — the `pica-rust-cli`
+and `picauthor-cli` CTest rows fail if it drifts):
 
 ```bash
-python3 tools/picapack/picapack.py pack fixtures/catalog.seed.jsonl \
-        -o fixtures/catalog.seed.pack
-python3 tools/picapack/picapack.py check fixtures/catalog.seed.jsonl \
-        fixtures/catalog.seed.pack
+picauthor pack --master fixtures/catalog.seed.jsonl -o /tmp/catalog.seed.pack
+picapack check fixtures/catalog.seed.jsonl /tmp/catalog.seed.pack
 ```
 
 `fixtures/catalog.seed.jsonl` is the shipped master: 10 releases, 10
 `release_track` rows, 10 `release_cover` rows, 10 cover `asset` rows and 10
 audio `asset` rows — seeded offline from `fixtures/discogs/seed-*.json`, then
 cut to one song per release and given real audio
-(`tools/picauthor/audio_fetch.py`). No network is needed to reproduce it. The
+(`picauthor fetch`/`attach`). No network is needed to reproduce it. The
 regeneration recipe and the determinism proof are §12; the bytes are here.
 
 ```
@@ -1159,9 +1162,8 @@ pica pack section sizes (bytes):
   record (`AUDIO`: 12 payload + 4 header) to name the id and nothing for the
   bytes.
 - `sha256 a3b960ea810391a3520a70cfe535839f783cab0448122f60eb827ded7f62d70b`
-  — identical from independent packs (two `picapack` runs on the JSONL in
-  `tests/test_pack.py` plus the committed file, so three hashes; and the
-  `--check` path re-derives it).
+  — identical from independent packs (`tools/rust/tests/test_pack.rs` plus the
+  committed file, so three hashes; and the `check` path re-derives it).
 
 **The ceiling this catalog is measured against.** The flashing tool writes
 the **firmware image** into the internal MRAM, and it refuses anything larger
@@ -1186,7 +1188,7 @@ which **now accepts this catalog**:
 ```
 
 Both sides of that gate are asserted, not avoided:
-`tests/test_pack.py::test_the_inline_path_now_fits_and_the_refusal_still_bites`
+`tools/rust/tests/test_pack.rs::committed_shipped_image_arithmetic_pins_the_budget`
 runs the fitting pack (exit 0, byte-identical image) and then a budget one
 byte short, which must still exit 1 and name the pack's size. Inlining
 remains opt-in: fitting the window is not a reason to put a catalogue in the
@@ -1239,7 +1241,7 @@ not the constraint.
   a crop of the medallion; an image with no art section still opens;
   `pica_frame_is_known(0x0009) == 0`. Every refusal is checked against a
   sentinel-filled buffer.
-- `ctest` `pack-layout` (`tests/test_pack.py`): one entry per covered
+- `ctest` `pica-rust` (`tools/rust/tests/test_pack.rs`): one entry per covered
   release (10), one 176x176 medallion and one 52x52 tile each, no record
   carrying art, stored pixels equal to §13.4's pipeline reimplemented
   independently in the test (the "RGB444, not dithered" gate), the tile
@@ -1249,16 +1251,16 @@ not the constraint.
   **wire's** dimensions, with an assertion that the file's own `ART_KINDS`
   constants equal them, because a mis-strided read makes those controls pass
   for no reason.
-- `ctest` `pack-layout` / `picapack --selftest` (one runner): byte-identical repacks,
+- `ctest` `pica-rust-cli` (`picapack --selftest`): byte-identical repacks,
   one entry per covered release with both artefacts, the entry count
   independent of the record count, and the two named refusals (a malformed
   cover hash, a cover hash with no asset row).
 - `ctest` `library-purity`: `src/art.c` adds no external symbol (its only
   calls are through the caller's `pica_io_t`) and no float.
-- `python3 tools/picauthor/picauthor.py --selftest`: the DB and JSONL paths
-  pack identically, the art entry set matches exactly the releases with a
-  cover row, and a synthetic release's cover yields one entry shared by both
-  of its records.
+- `ctest` `picauthor-cli` (`picauthor --selftest`): the seeded master and its
+  JSONL export pack identically, the art entry set matches exactly the
+  releases with a cover row, and a synthetic release's cover yields one entry
+  shared by both of its records.
 
 ### 13.8 Not in this change
 
@@ -1285,8 +1287,8 @@ not the constraint.
 
 Source: `docs/AUDIO.md:1-316`, absorbed and condensed. The `AUDIO` wire layout
 is §7.6 and its breaking v3 amendment is §11.1. Every recording the seeder
-writes declares its codec, sample rate and channel count
-(`tools/picauthor/migrations/0003_audio.sql`), derived from the recorded
+writes declares its codec, sample rate and channel count (the `recording`
+row's three nullable fields in the JSONL master), derived from the recorded
 fixture — so the shipped pack states what the bytes are and the packer's
 documented default is not load-bearing (§14.6). **Nothing here decodes
 audio**: the MP3 decoder and the playback queue are separate stages, and this
@@ -1440,8 +1442,8 @@ symbol).
 
 ### 14.6 Where the values come from, and the shipped census
 
-**The master carries them.** The authoring master has three nullable columns
-on `recording` (`tools/picauthor/migrations/0003_audio.sql`):
+**The master carries them.** Every `recording` row of the JSONL master has
+three nullable fields:
 
 | Column | Values | NULL means |
 |---|---|---|
@@ -1449,14 +1451,14 @@ on `recording` (`tools/picauthor/migrations/0003_audio.sql`):
 | `recording.audio_sample_rate` | **bare Hz** (`44100`) | not declared |
 | `recording.audio_channels` | `1` (mono) / `2` (stereo) | not declared |
 
-`export_jsonl` is a plain `SELECT *` (`picauthor.py:829-851`), so a column is
-the only way a value can reach the review surface — that is why the columns
-exist rather than the packer re-deriving anything. `rows_to_master`
-(`picauthor.py:1008-1016`) emits the three keys on a track **only where the row
-carries them**, so a hand-written master that omits them still packs.
+`export` writes every row's full field set (`tools/rust/src/rows.rs`), so a
+field is the only way a value can reach the review surface — that is why the
+fields exist rather than the packer re-deriving anything. `rows_to_master`
+(`tools/rust/src/master.rs`) emits the three keys on a track **only where the
+row carries them**, so a hand-written master that omits them still packs.
 
 The seeder writes all three for every recording it creates
-(`picauthor.py:517-520`, `:681-682`), from the recorded fixture:
+(`tools/rust/src/author.rs::seed_release`), from the recorded fixture:
 
 | Field | Source in `fixtures/discogs/<slug>.json` (or the fixture set) |
 |---|---|
@@ -1467,14 +1469,14 @@ The seeder writes all three for every recording it creates
 The twenty-release fixture set used to derive a channel count from Discogs'
 pressing notes (four pressings mark `Mono` and held 28 of its 213 records).
 That rule is retired for the shipped catalogue: **the bytes are now the
-authority.** `audio_fetch.py` encodes each track itself and the frame states
+authority.** `picauthor fetch` encodes each track itself and the frame states
 what the encoder produced, so a mono track is mono because it was encoded
 `-ac 1`, not because a pressing description said so. The rule remains
 recorded here because a hand-written master may still take it: Discogs marks a
 mono release **positively**, and a CD is Red Book 16-bit/44.1 kHz stereo by
 definition, so *absence of a Mono marking means stereo for this set*. That
 sentence is the whole derivation, it lives in `fixture_audio_channels`
-(`picauthor.py:389-414`), and a fixture that states **both** tokens is refused
+(`tools/rust/src/author.rs`), and a fixture that states **both** tokens is refused
 rather than resolved by precedence.
 
 The audio stand-in's byte count is the same descriptor in numeric form:
@@ -1485,7 +1487,7 @@ the wire: `44100`, never `44`, `44.1` or `44k`. There is no unit conversion on
 either path, which is the point.
 
 **The packer's rules, and its retained default.** The packer
-(`tools/picapack/picapack.py`, `audio_descriptor`) emits exactly one 12-byte
+(`tools/rust/src/audio.rs`, `audio_descriptor`) emits exactly one 12-byte
 `AUDIO` frame per record: an explicit `NONE` carries codec 0 with all-zero
 fields, and codecs 1..7 carry their codec, channels, `bits_per_sample`, rate
 and asset. Frames follow the `USER` frames, and the track's `audio` id is
@@ -1509,24 +1511,24 @@ the claim is a number in the output rather than a sentence in a doc.
 audio bytes; `audio_codec` is a declared master field. Accepted names are
 `NONE`, `MP3`, `WAV`, `FLAC`, `AAC`, `OPUS`, `VORBIS` and `ALAC` (the wire
 enum; 4..7 reserved values). The MP3 authoring/transcode path
-(`tools/picauthor/audio_fetch.py`, ffmpeg/LAME) is unchanged.
+(`picauthor fetch`, ffmpeg/LAME) is unchanged.
 
 It **refuses** (named reason, non-zero exit) rather than inventing: an unknown
 codec, codec NONE carrying a rate/channel count/bits/asset, a codec with a
 zero rate or a channel count outside `1..2`, illegal or missing bits for a
 non-MP3 codec, any codec 1..7 record with asset 0, or an asset id that is not
 a `u32`. The authoring gate refuses the same values earlier, naming the row
-instead of a byte offset (`picauthor.check_conn`, `picauthor.py:1141-1200`).
+instead of a byte offset (`tools/rust/src/author.rs::check`).
 
-**The shipped census, as packed.** `picapack.py pack` prints it with the
-section table:
+**The shipped census, as packed.** `picapack pack` (and `picauthor pack`)
+prints it with the section table:
 
 ```
   audio          10 record(s) x MP3/16-bit/44100 Hz/2 ch (declared)
 ```
 
 All ten are stereo because all ten were ENCODED that way by
-`tools/picauthor/audio_fetch.py` (`-ac 2 -ar 44100 -c:a libmp3lame`), and the
+`picauthor fetch` (`-ac 2 -ar 44100 -c:a libmp3lame`), and the
 `AUDIO` frames state what the bytes are (MP3 output width 16). The old fixture
 set declared a mono/stereo split derived from Discogs' pressing notes; once
 real audio exists, the encoder is the authority, not the pressing
@@ -1536,28 +1538,29 @@ the census would show it.
 **What the seed guarantees, and what absence still means.**
 
 - **Every seeded recording row declares all three.** This is asserted, not
-  assumed: `tests/test_pack.py::SeededAudioTest::test_every_seeded_recording_row_declares_its_audio`
-  fails if a row loses one.
+  assumed: `tools/rust/tests/test_audio_authoring.rs::seed_all_declares_the_descriptor_on_every_recording_and_channels_match_the_fixtures`
+  and `tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded`
+  fail if a row loses one.
 - **Absence in a hand-written master is still a loud refusal for playback.**
   The packer may apply its documented default so such a master still packs
   (with a non-zero asset id), but a record with no `AUDIO` frame, or with
   `codec = NONE`, is refused by the reader (§14.4). A default on the packer
   side never becomes a guess on the decoder side.
 - **The mono split is a data fact, not a doc claim.**
-  `tests/test_audio_authoring.py` re-derives every recording's descriptor from
-  `fixtures/discogs/seed-*.json` and compares it with the seeded rows, and
-  `test_audio_census_is_complete` keeps the "every record contributes exactly
-  one row from the enum" invariant.
+  `tools/rust/tests/test_audio_authoring.rs` re-derives every recording's
+  descriptor from `fixtures/discogs/seed-*.json` and compares it with the
+  seeded rows, and `tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded`
+  keeps the "every record contributes exactly one row from the enum" invariant.
 
 ### 14.7 Gates
 
 | Gate | What it proves |
 |---|---|
 | `ctest --preset host-debug` → `test_audio` | the 12-byte payload / 16-byte wire AUDIO sizing, fields in order, all legal codec/bits vectors (MP3, WAV, FLAC, AAC, Opus, Vorbis, ALAC), NONE zeros, repeated-frame refusal, illegal codec/channels/bits/rate/asset-0/mismatch, OK / MISSING / CRC / BOUNDS / ARG, v2 refusal with `PICA_ERR_VERSION`, and that every refusal writes not one byte of the caller's struct (`tests/test_audio.c`, 348 checks) |
-| `picapack.py --selftest` inside `pack-layout` | byte-identical repack, one 12-byte AUDIO frame per record, explicit NONE zero frame, non-MP3 records carrying the same single frame, frame asset == core asset, declared values win over defaults, the provenance split reported (default / declared), and the audio refusals named |
-| `picauthor --selftest` | migrate-from-scratch includes `0003_audio.sql`, every seeded recording declares MP3/44100/<ch>, the channel count comes from the fixture (`Mono` → 1, unstated → 2, both refused), the re-exported JSONL carries the fields, and an `AAC` codec is refused with the row named |
-| `pack-layout` (`tests/test_pack.py`) | a second implementation parses the shipped pack and checks the census against the fixtures, the per-record byte cost, the frame/core agreement, the derivation from a master that declares other values, that every seeded recording row declares its descriptor, and that the packer's own census reports zero defaulted records for our seed while still reporting `packer default` for a master that declares nothing |
-| `test_audio_authoring` (`tests/test_audio_authoring.py`) | the authoring path end to end: the nullable columns, `seed-all` writing all three on 213 recordings, the channel count matching each fixture's `formats[].descriptions`, a re-export carrying them on every recording row, byte-identical reseed, and the fallback still applying to a hand-written master |
+| `picapack --selftest` inside `pica-rust-cli` | byte-identical repack, one 12-byte AUDIO frame per record, explicit NONE zero frame, non-MP3 records carrying the same single frame, frame asset == core asset, declared values win over defaults, the provenance split reported (default / declared), and the audio refusals named |
+| `picauthor --selftest` | every seeded recording declares MP3/44100/<ch>, the channel count comes from the fixture (`Mono` → 1, unstated → 2, both refused), the re-exported JSONL carries the fields, and an `AAC` codec is refused with the row named |
+| `pica-rust` (`tools/rust/tests/test_pack.rs`, `tests/test_audio_authoring.rs`) | a second implementation parses the shipped pack and checks the census against the fixtures, the per-record byte cost, the frame/core agreement, the derivation from a master that declares other values, that every seeded recording row declares its descriptor, and that the packer's own census reports zero defaulted records for our seed while still reporting `packer default` for a master that declares nothing |
+| `test_audio_authoring` (`tools/rust/tests/test_audio_authoring.rs`) | the authoring path end to end: `seed-all` writing all three on 213 recordings, the channel count matching each fixture's `formats[].descriptions`, a re-export carrying them on every recording row, byte-identical reseed, and the fallback still applying to a hand-written master |
 | `library-purity` | `src/audio.c` adds no heap/RNG/clock/libm/stdio symbol and no float, like every other source file |
 
 ### 14.8 Not in this change
@@ -1578,7 +1581,7 @@ the census would show it.
   `audio_asset` and a matching `audio/<sha256>.mp3` (§15).
 - **No rate other than the fixture set's 44.1 kHz.** The master can express
   any bare Hz count the wire can carry and the packer packs whatever a track
-  declares (`tests/test_pack.py::test_audio_values_are_derived` packs 48 kHz
+  declares (`tools/rust/tests/test_pack.rs::declared_audio_values_are_derived_not_constant` packs 48 kHz
   mono), but no recorded fixture states a different rate, so none is invented.
 
 ## 15. The audio bytes and their manifest
@@ -1608,7 +1611,7 @@ Consequences, all of them deliberate:
   sequence can disagree with the file.
 - **`0` means "no audio", not "asset zero".** A hash beginning `00000000`
   cannot name its asset, so both the authoring path and the packer refuse it
-  (`picauthor.content_asset_id`; `picapack` refuses a declared hash whose id
+  (`tools/rust/src/master.rs::content_asset_id`; `picapack` refuses a declared hash whose id
   does not match its first four bytes, or is zero). A codec 1..7 record with
   `asset = 0` is refused at the wire (`PICA_ERR_CRC`) and by the packer; only
   codec NONE carries asset 0 (§7.6, §14.4).
@@ -1652,7 +1655,7 @@ One JSON object, one entry per vendored asset, ordered by release title:
 | `key` | the SAME string on both media (§15.3) — the only path a client needs |
 | `bytes`, `duration_s` | what a player and a size pre-flight need before opening the file |
 | `release`, `artist`, `title` | human audit: which song this id is, so a wrong match is visible without decoding |
-| `encoded` | the descriptor the `AUDIO` frame must state; `tests/test_pack.py` checks the wire against it |
+| `encoded` | the descriptor the `AUDIO` frame must state; `tools/rust/tests/test_pack.rs` checks the wire against it |
 
 `fixtures/audio/provenance.json` is the deeper audit behind the manifest — for
 each digest, the Discogs video it was resolved from, the resolution strategy
@@ -1661,11 +1664,12 @@ the ffprobe facts. The manifest says *what is*; provenance says *where it came
 from*.
 
 **How the manifest is maintained: it is DERIVED, never hand-edited.**
-`audio_fetch.py manifest --db <store>` writes `fixtures/catalog.assets.json`
-from the store and the provenance, and it imports `content_asset_id` from
-`picauthor.py` rather than re-deriving it — one function, so a manifest and a
-pack cannot disagree about what an id means. `fetch` writes the `asset` row and
-the recording's `audio_sha256` / codec / rate / channels / duration, plus
+`picauthor manifest --master fixtures/catalog.seed.jsonl` writes
+`fixtures/catalog.assets.json` from the JSONL master and the provenance, and it
+calls `content_asset_id` in `tools/rust/src/master.rs` rather than re-deriving
+it — one function, so a manifest and a pack cannot disagree about what an id
+means. `picauthor fetch` writes the `asset` row and the recording's
+`audio_sha256` / codec / rate / channels / duration, plus
 `fixtures/audio/provenance.json`; `manifest` projects them.
 
 This was a hand-maintained file until it was caught in review: the doc claimed
@@ -1676,14 +1680,14 @@ store it describes.
 Three independent checks hold it to the wire, so the relation between an id,
 its digest and its records cannot drift silently:
 
-- the packer refuses a hash with no `assets` row (`picapack.py:581-586`) and
-  refuses a declared id that is not the hash's first four bytes, or is zero
-  (`picapack.py:592-604`);
-- `tests/test_pack.py::test_frame_asset_agrees_with_the_core` asserts the
+- the packer refuses a hash with no `assets` row and refuses a declared id
+  that is not the hash's first four bytes, or is zero
+  (`tools/rust/src/pack.rs`);
+- `tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded` asserts the
   manifest's id set equals the wire's (so an entry that outlives its record
   fails), that each `id` equals `int(sha256[:8], 16)`, and that each `key` is
   `audio/<that sha256>.mp3`;
-- `tests/test_audio_authoring.py::test_committed_master_carries_the_vendored_audio`
+- `tools/rust/tests/test_author.rs::committed_master_carries_the_vendored_audio`
   asserts every `audio_sha256` in the committed master is a manifest member
   whose file exists and hashes to its own name.
 
@@ -1692,7 +1696,7 @@ What those checks do NOT read is the manifest's descriptive columns: `release`,
 compares them to the store, to `provenance.json` or to the file, so a
 mislabelled title or a stale byte count on a live id passes. That is the exact
 cost of a manifest whose descriptive half is not derived, and it is why the
-fields are duplicated in `provenance.json` (which `audio_fetch` writes) — a
+fields are duplicated in `provenance.json` (which `picauthor fetch` writes) — a
 reader who needs a machine-written byte count reads that, not this file.
 
 `fixtures/audio/selection.json` records the track -> video decision.
@@ -1746,10 +1750,9 @@ download, a host can check the file against the manifest's `sha256` once and
 record the result. It is an integrity check, **not** part of resolving an id —
 which is the point of the key being an id rather than a digest.
 
-`tests/test_pack.py::test_frame_asset_agrees_with_the_core` checks the id from
-the manifest is the id on the wire and in the core, and
-`::test_audio_census_equals_the_recorded_audio_descriptors` checks the id is
-`int(sha256[:8], 16)` per record, so a manifest that disagrees with the image
+`tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded`
+checks the id from the manifest is the id on the wire and in the core, and
+checks the id is `int(sha256[:8], 16)` per record, so a manifest that disagrees with the image
 fails the gate rather than sending a device to the wrong file.
 
 ### 15.5 The shipped assets
@@ -1759,13 +1762,13 @@ Ten songs, one per release, **56,683,742 B (56.7 MB)**, all MP3 / 44100 Hz /
 
 Sizes are real bytes on disk, not estimates: each row's `bytes` is cross-checked
 against `fixtures/audio/mp3/<sha256>.mp3` by
-`tests/test_audio_authoring.py::test_committed_master_carries_the_vendored_audio`,
+`tools/rust/tests/test_author.rs::committed_master_carries_the_vendored_audio`,
 which also recomputes the digest.
 
 **Rights.** These are commercial masters located through Discogs' video links
 and transcoded to a development fixture format. The pack references them by
 content hash; shipping them is a licensing decision, not an engineering one
-(`tools/picauthor/audio_fetch.py`, "RIGHTS"). The bytes under
+(`picauthor fetch`, "Rights" §12.2). The bytes under
 `fixtures/audio/mp3/` are gitignored for that reason — the manifest, the
 selection and the provenance are committed, the masters are not.
 
@@ -1773,12 +1776,10 @@ selection and the provenance are committed, the masters are not.
 
 | Gate | What it pins |
 |---|---|
-| `tests/test_pack.py::test_frame_asset_agrees_with_the_core` | frame `asset` == core `audio_asset`, every value non-zero and equal to a manifest id |
-| `tests/test_pack.py::test_audio_census_equals_the_recorded_audio_descriptors` | each record's `(codec, channels, rate)` and `asset` equal the vendored bytes' descriptor and its digest prefix |
-| `tests/test_pack.py::test_audio_bytes_are_sixteen_per_record` | one 16-byte `AUDIO` frame per record on the wire (160 B for ten), against a 1,150 B records+frames section |
-| `tests/test_audio_authoring.py::test_committed_master_equals_the_pipeline` | the committed JSONL is reproduced by the pipeline, so the digests in it are machine-produced |
-| `tests/test_audio_authoring.py::test_committed_master_carries_the_vendored_audio` | every `audio_sha256` is a file on disk whose content hashes to its own name |
-| `tools/picapack/picapack.py` refusal | a declared hash whose id is not its first four bytes, or is zero, cannot be packed |
+| `tools/rust/tests/test_pack.rs::committed_records_carry_one_audio_frame_each_and_the_census_is_recorded` | frame `asset` == core `audio_asset`, every value non-zero and equal to a manifest id; each record's `(codec, channels, rate)` and `asset` equal the recorded provenance; one 16-byte `AUDIO` frame per record (160 B for ten), against a 1,150 B records+frames section |
+| `tools/rust/tests/test_author.rs::seed_all_reseed_is_idempotent_and_pipeline_reproduces_the_committed_catalog` | the committed JSONL is reproduced by the pipeline, so the digests in it are machine-produced |
+| `tools/rust/tests/test_author.rs::committed_master_carries_the_vendored_audio` | every `audio_sha256` is a file on disk whose content hashes to its own name |
+| `tools/rust/src/pack.rs` refusal | a declared hash whose id is not its first four bytes, or is zero, cannot be packed |
 
 ## 16. Accessor vocabulary
 
@@ -1833,12 +1834,14 @@ as a value has a bug, not a default.
 
 ## 17. What the gates prove, and what they do not
 
-The pica suite (`cd tests && python3 -m unittest -q`, 67 tests) proves the
-**packer** — a second implementation parses the shipped bytes and compares
-them against the layout in §0–§7 — and it proves **four literal sets in the
-documents**: the shipped size, the vendored audio volume, the one-key-two-media
-shape, and the live pack digest. It refuses the retired figures by name
-(`STALE_DOC_LITERALS`).
+The pica gate (`ctest --preset host-debug`: the C reader suites plus the Rust
+workspace `cargo test --locked`, 81 tests, and the two CLI golden rows) proves
+the **packer** and the **authoring path** — a second implementation parses the
+shipped bytes and compares them against the layout in §0–§7 — and it proves
+**four literal sets in the documents**: the shipped size, the vendored audio
+volume, the one-key-two-media shape, and the live pack digest. It refuses the
+retired figures by name (`STALE` in
+`tools/rust/tests/test_pack.rs::committed_docs_pin_the_shipped_image`).
 
 It proves **no prose.** A passing suite is not evidence that a sentence in
 this document is true; it is evidence that the bytes match the tables and that

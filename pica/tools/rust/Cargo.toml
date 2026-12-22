@@ -26,6 +26,10 @@ path = "src/lib.rs"
 name = "picapack"
 path = "src/bin/picapack.rs"
 
+[[bin]]
+name = "picauthor"
+path = "src/bin/picauthor.rs"
+
 [dependencies]
 lib-json = { path = "../../../../kin-lib/crates/lib-json" }
 lib-sha256 = { path = "../../../../kin-lib/crates/lib-sha256" }

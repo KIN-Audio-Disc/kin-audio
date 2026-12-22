@@ -12,7 +12,7 @@ census, and the gates.
 It is kept as a pointer rather than deleted so a reference to `docs/AUDIO.md`
 still resolves. It carries no numbers of its own, on purpose: the live figures
 are the measurements block at the top of `docs/CATALOG.md`, and
-`tests/test_pack.py::CommittedDocsTest` holds the documents that do quote them
+`tools/rust/tests/test_pack.rs::committed_docs_pin_the_shipped_image` holds the documents that do quote them
 to those figures.
 
 The wire layout is `CATALOG.md` §7.6 and the amendment that added the frame is

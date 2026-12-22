@@ -127,7 +127,7 @@ extern "C" {
 #define PICA_AUDIO_BITS_MP3  ((uint8_t)16)
 
 /* The fixture-set encoder's rate, kept here so the packer and the docs name
- * one number (tools/picapack/picapack.py AUDIO_DEFAULT_SAMPLE_RATE). */
+ * one number (`tools/rust/src/audio.rs` AUDIO_DEFAULT_SAMPLE_RATE). */
 #define PICA_AUDIO_DEFAULT_SAMPLE_RATE ((uint32_t)44100)
 
 /* ---- status codes ---- */

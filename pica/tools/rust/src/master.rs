@@ -1,10 +1,10 @@
 //! Master loading: `.json` masters and picauthor `.jsonl` exports.
 //!
-//! Port of the Python `picapack.load_master` / `load_master_any` and of
-//! picauthor's `rows_to_master` (the single DB/JSONL -> master mapping, so the
-//! JSONL path cannot diverge from the authoring tool). The `.db` (SQLite)
-//! master stays with `tools/picauthor` until the SQLite sidecar decision; this
-//! loader refuses it by name rather than pretending.
+//! Port of the retired Python `picapack.load_master` / `load_master_any` and
+//! of picauthor's `rows_to_master` (the single JSONL -> master mapping, so the
+//! packer cannot diverge from the authoring tool). SQLite is gone (owner
+//! decision 2026-12-21, option C): the JSONL master is the one authoring
+//! authority, and this loader refuses `.db`/`.sqlite` paths by name.
 
 use std::path::Path;
 
@@ -53,8 +53,8 @@ pub fn load_master_any(path: &Path) -> Result<Value, PackError> {
     }
     if lower.ends_with(".db") || lower.ends_with(".sqlite") || lower.ends_with(".sqlite3") {
         return pack_error(
-            "SQLite masters (.db/.sqlite) stay with tools/picauthor until the SQLite sidecar \
-             decision; export JSONL and pack that",
+            "SQLite masters (.db/.sqlite) are gone: the JSONL master is the one authoring \
+             authority (picauthor --master M.jsonl) — export JSONL and pack that",
         );
     }
     load_master(path)

@@ -17,6 +17,10 @@ pub fn bin_path() -> &'static str {
     env!("CARGO_BIN_EXE_picapack")
 }
 
+pub fn picauthor_bin_path() -> &'static str {
+    env!("CARGO_BIN_EXE_picauthor")
+}
+
 pub fn fixture(rel: &str) -> PathBuf {
     pica_root().join("fixtures").join(rel)
 }
@@ -50,6 +54,19 @@ pub fn run_cli(args: &[&str]) -> CliOutput {
         .args(args)
         .output()
         .expect("spawn picapack");
+    CliOutput {
+        code: output.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    }
+}
+
+/// Run the `picauthor` binary (the JSONL authoring path).
+pub fn run_picauthor(args: &[&str]) -> CliOutput {
+    let output = Command::new(picauthor_bin_path())
+        .args(args)
+        .output()
+        .expect("spawn picauthor");
     CliOutput {
         code: output.status.code().unwrap_or(-1),
         stdout: String::from_utf8_lossy(&output.stdout).into_owned(),

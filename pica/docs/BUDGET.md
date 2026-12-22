@@ -22,7 +22,7 @@ tooling detail rule a design decision. See
 ## 2. What the catalog costs today
 
 10 releases, 10 records — one image, every row from the same `pack` run
-(`tools/picapack/picapack.py`, printed section table):
+(`tools/rust`: `picapack` / `picauthor pack`, printed section table):
 
 | Section | Bytes |
 |---|---|
@@ -56,12 +56,12 @@ Inlining stays **opt-in even though it now fits**: the window is the LAST of
 the four constraints (panel -> legibility -> capacity -> transport), and the
 catalog's home is block storage. The arithmetic is a gate, not a comment, and
 it is checked from both sides:
-`tests/test_pack.py::test_the_inline_path_now_fits_and_the_refusal_still_bites`
+`tools/rust/tests/test_pack.rs::committed_shipped_image_arithmetic_pins_the_budget`
 runs the fitting pack (exit 0, byte-identical to the shipped image, so
 `--budget` is a transport choice and never a repack) and then a budget one
-byte short, which must still exit 1 and print the pack's size;
-`::test_shipped_image_size_and_storage_budget` pins 676,908 and 1,179,648, so
-neither the pack nor the window can move without a test saying which did.
+byte short, which must still exit 1 and print the pack's size; the same test
+pins 676,908 and 1,179,648, so neither the pack nor the window can move
+without a test saying which did.
 
 ## 3. Destination
 

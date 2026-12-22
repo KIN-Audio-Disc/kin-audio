@@ -19,14 +19,14 @@ sound card or operating system.
   caller-owned store is 460 bytes, and save/load uses a versioned image over a caller
   buffer. [weaver/docs/FORMAT.md](weaver/docs/FORMAT.md) is the frozen v1 wire contract.
 - **Build and read catalogues.** [pica](pica/README.md) defines the v3 catalog format;
-  `tools/picapack` packs a master into byte-identical images and `tools/picauthor`
-  authors the SQLite master. [catalog](catalog/docs/AUTHORITY.md) owns schema, work
+  `tools/rust` builds `picapack` (packs a master into byte-identical images) and
+  `picauthor` (the JSONL master authoring path). [catalog](catalog/docs/AUTHORITY.md) owns schema, work
   rights and playlists; its host tools (`validate`, `fold`, `id3`, `ingest`,
   `project`) are the Rust `kin-catalog` workspace at
   [catalog/tools/rust](catalog/tools/rust/README.md), linking the owned sibling
   `kin-lib` rlibs (`lib-id3`, `lib-json`, `lib-sha256`, `lib-base64`, `lib-utf`,
-  `lib-deflate`) by relative path. `pica/tools/picapack` and `picauthor` remain
-  Python for the next phase.
+  `lib-deflate`) by relative path. `pica`'s host tools are Rust too: SQLite and
+  the Python `tools/picapack` / `tools/picauthor` tools are retired (2026-12-21).
 - **Read the design before it ships.** [luscinia](luscinia/README.md) is a
   specification-only synthesizer engine at the migration commit: its source is
   preserved, but it has no CMake root and is not in the build gate.

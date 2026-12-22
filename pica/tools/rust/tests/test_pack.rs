@@ -1318,7 +1318,10 @@ fn hand_written_master_still_gets_the_documented_default() {
 }
 
 #[test]
-fn sqlite_masters_are_refused_by_name_until_the_sidecar_decision() {
+fn sqlite_masters_are_refused_by_name() {
+    // Owner decision 2026-12-21 (option C): SQLite is dropped from picauthor;
+    // the JSONL master is the one authoring authority. A `.db` argument is
+    // refused by name rather than read.
     let dir = temp_dir("sqlite");
     let src = dir.join("master.db");
     std::fs::write(&src, b"not read").unwrap();
@@ -1326,7 +1329,8 @@ fn sqlite_masters_are_refused_by_name_until_the_sidecar_decision() {
     let r = run_cli(&["pack", src.to_str().unwrap(), "-o", out.to_str().unwrap()]);
     assert_eq!(r.code, 1, "{}{}", r.stdout, r.stderr);
     assert!(r.stderr.contains("SQLite masters"), "{}", r.stderr);
-    assert!(r.stderr.contains("tools/picauthor"), "{}", r.stderr);
+    assert!(r.stderr.contains("JSONL master"), "{}", r.stderr);
+    assert!(r.stderr.contains("--master M.jsonl"), "{}", r.stderr);
     assert!(!out.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

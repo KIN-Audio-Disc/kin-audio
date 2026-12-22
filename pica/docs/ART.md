@@ -10,7 +10,7 @@ application window, the storage options, and the gates.
 It is kept as a pointer rather than deleted so a reference to `docs/ART.md`
 still resolves. It carries no numbers of its own, on purpose: the live figures
 are the measurements block at the top of `docs/CATALOG.md`, and
-`tests/test_pack.py::CommittedDocsTest` holds the documents that do quote them
+`tools/rust/tests/test_pack.rs::committed_docs_pin_the_shipped_image` holds the documents that do quote them
 to those figures.
 
 `docs/BUDGET.md` — why the flashing tool's MRAM window is not a design input —

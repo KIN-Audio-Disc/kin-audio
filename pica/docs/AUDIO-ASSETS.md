@@ -11,7 +11,7 @@ the id/sha relation to the wire.
 It is kept as a pointer rather than deleted so a reference to
 `docs/AUDIO-ASSETS.md` still resolves. It carries no numbers of its own, on
 purpose: the live figures are the measurements block at the top of
-`docs/CATALOG.md`, and `tests/test_pack.py::CommittedDocsTest` holds the
+`docs/CATALOG.md`, and `tools/rust/tests/test_pack.rs::committed_docs_pin_the_shipped_image` holds the
 documents that do quote them to those figures.
 
 The frame itself — what a record states about its audio, and why a missing

@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{pica_root, read, sha256_hex, u16le, u32le};
+use common::{fixture, pica_root, read, run_picauthor, sha256_hex, temp_dir, u16le, u32le};
 use json::Value;
 
 const ART_KINDS: [(u32, &str, u32); 2] = [(0, "MEDALLION", 176), (1, "TILE", 52)];
@@ -342,4 +342,324 @@ fn published_artefacts_are_the_pack_bytes() {
         .filter(|n| n.ends_with(".rgb444"))
         .collect();
     assert_eq!(have, want_names, "orphan or missing published artefacts");
+}
+
+// ---- generator parity and refusals (port of the rest of test_art_manifest.py) ----
+
+fn fixture_path(rel: &str) -> String {
+    fixture(rel).to_string_lossy().into_owned()
+}
+
+#[test]
+fn committed_manifest_reproduces_byte_identically_from_the_committed_master() {
+    let dir = temp_dir("art-manifest");
+    let out1 = dir.join("assets1.json");
+    let out2 = dir.join("assets2.json");
+    let art1 = dir.join("art1");
+    let art2 = dir.join("art2");
+    for (out, art) in [(&out1, &art1), (&out2, &art2)] {
+        let r = run_picauthor(&[
+            "manifest",
+            "--master",
+            &fixture_path("catalog.seed.jsonl"),
+            "--out",
+            out.to_str().unwrap(),
+            "--art-dir",
+            art.to_str().unwrap(),
+        ]);
+        assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+        assert!(
+            r.stdout
+                .contains("picauthor: manifest written for 10 asset(s), 56683742 B (54.1 MiB)"),
+            "{}",
+            r.stdout
+        );
+        assert!(
+            r.stdout.contains("art section: 20 artefact(s) over 10 release(s), 673600 B"),
+            "{}",
+            r.stdout
+        );
+    }
+    let want = read("catalog.assets.json");
+    let got1 = std::fs::read(&out1).unwrap();
+    let got2 = std::fs::read(&out2).unwrap();
+    assert_eq!(got1, want, "the committed manifest must regenerate byte for byte");
+    assert_eq!(got2, want, "a second run must be the same bytes");
+    // The regenerated artefacts equal the committed ones, with no orphans.
+    let committed_dir = pica_root().join("fixtures").join("art");
+    let mut want_names: Vec<String> = std::fs::read_dir(&committed_dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".rgb444"))
+        .collect();
+    want_names.sort();
+    for art in [&art1, &art2] {
+        let mut got_names: Vec<String> = std::fs::read_dir(art)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        got_names.sort();
+        assert_eq!(got_names, want_names);
+        for name in &want_names {
+            assert_eq!(
+                std::fs::read(art.join(name)).unwrap(),
+                std::fs::read(committed_dir.join(name)).unwrap(),
+                "{name} regenerated differently"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn art_publish_json_equals_the_committed_art_section() {
+    let r = run_picauthor(&[
+        "art-publish",
+        "--master",
+        &fixture_path("catalog.seed.jsonl"),
+        "--no-write",
+        "--json",
+    ]);
+    assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+    let section = json::parse(r.stdout.as_bytes()).expect("art-publish --json output");
+    let committed = manifest_art();
+    assert_eq!(
+        picapack::pyjson::dumps(&section, false, None),
+        picapack::pyjson::dumps(&Value::Array(committed), false, None),
+        "art-publish --json must equal the committed manifest's art array"
+    );
+    // Non-JSON output names the kinds and the totals.
+    let r = run_picauthor(&[
+        "art-publish",
+        "--master",
+        &fixture_path("catalog.seed.jsonl"),
+        "--no-write",
+    ]);
+    assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+    assert!(r.stdout.contains("MEDALLION"), "{}", r.stdout);
+    assert!(r.stdout.contains("TILE"), "{}", r.stdout);
+    assert!(
+        r.stdout.contains("20 artefact(s) over 10 release(s), 673600 B (MEDALLION 619520, TILE 54080) -> (not written)"),
+        "{}",
+        r.stdout
+    );
+}
+
+#[test]
+fn manifest_cli_refuses_a_missing_cover_and_writes_nothing() {
+    let dir = temp_dir("art-refuse");
+    // A master with release 3's release_cover row gone.
+    let text = String::from_utf8(read("catalog.seed.jsonl")).unwrap();
+    let mut patched = String::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let obj = json::parse(trimmed.as_bytes()).unwrap();
+        if picapack::jsonutil::get_str(&obj, "table").as_deref() == Some("release_cover") {
+            if let Some(row) = picapack::jsonutil::get(&obj, "row") {
+                if picapack::jsonutil::get(row, "release_id")
+                    .and_then(picapack::jsonutil::py_int)
+                    == Some(3)
+                {
+                    continue;
+                }
+            }
+        }
+        patched.push_str(trimmed);
+        patched.push('\n');
+    }
+    let no_cover = dir.join("no-cover.jsonl");
+    std::fs::write(&no_cover, patched).unwrap();
+    let out = dir.join("assets.json");
+    let art = dir.join("art");
+    let r = run_picauthor(&[
+        "manifest",
+        "--master",
+        no_cover.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--art-dir",
+        art.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(r.stderr.contains("ART_MISSING"), "{}", r.stderr);
+    assert!(r.stderr.contains("'Bitches Brew'"), "{}", r.stderr);
+    assert!(r.stderr.contains("release 3"), "{}", r.stderr);
+    assert!(
+        !out.exists(),
+        "a refused run must not leave a manifest behind"
+    );
+    // Unless the absence is declared: --allow-missing-art 3 skips it.
+    let r = run_picauthor(&[
+        "manifest",
+        "--master",
+        no_cover.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+        "--art-dir",
+        art.to_str().unwrap(),
+        "--allow-missing-art",
+        "3",
+    ]);
+    assert_eq!(r.code, 0, "{}{}", r.stdout, r.stderr);
+    let doc = json::parse(&std::fs::read(&out).unwrap()).unwrap();
+    let art_items = match picapack::jsonutil::get(&doc, "art") {
+        Some(Value::Array(items)) => items.clone(),
+        other => panic!("art: {other:?}"),
+    };
+    let mut ids: Vec<i64> = art_items
+        .iter()
+        .filter_map(|e| {
+            picapack::jsonutil::get(e, "release_id").and_then(picapack::jsonutil::py_int)
+        })
+        .collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids, vec![1, 6, 9, 11, 13, 15, 16, 18, 19]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn art_refusals_are_named() {
+    use picapack::art::{
+        build_pairs, build_pairs_with, publish, ReleaseView, ART_DIGEST_MISMATCH, ART_MALFORMED,
+        ART_MISSING, ART_SIZE,
+    };
+    use std::collections::BTreeMap;
+
+    let empty = BTreeMap::new();
+
+    // ART_MISSING: no cover row -> named, with the release spelled out.
+    let no_cover = vec![ReleaseView {
+        release_id: 42,
+        release: "No Sleeve".to_string(),
+        cover_sha256: None,
+    }];
+    let bad = build_pairs(&no_cover, &empty, &[]).unwrap_err();
+    assert_eq!(bad.code, ART_MISSING);
+    assert_eq!(bad.release_id, Some(42));
+    assert!(bad.describe().contains("No Sleeve"), "{}", bad.describe());
+    assert!(bad.describe().contains("42"), "{}", bad.describe());
+    // A declared-artless release is skipped, not refused.
+    assert!(build_pairs(&no_cover, &empty, &[42]).unwrap().is_empty());
+
+    // ART_MALFORMED: not 64 lowercase hex (empty is ART_MISSING, not malformed).
+    for bad_hash in ["not-hex", &"A".repeat(64), &"0".repeat(63), &"ab".repeat(31)] {
+        let rels = vec![ReleaseView {
+            release_id: 7,
+            release: "Bad Hash".to_string(),
+            cover_sha256: Some(Value::String(bad_hash.to_string())),
+        }];
+        let refusal = build_pairs(&rels, &empty, &[]).unwrap_err();
+        assert_eq!(refusal.code, ART_MALFORMED, "{bad_hash}");
+        assert_eq!(refusal.release_id, Some(7));
+    }
+
+    // ART_SIZE: a payload that is not 2*w*h for its kind.
+    let short_rels = vec![ReleaseView {
+        release_id: 3,
+        release: "Short".to_string(),
+        cover_sha256: Some(Value::String("ab".repeat(32))),
+    }];
+    let short = |_sha: &str| -> Result<Vec<(u16, u32, Vec<u8>)>, String> {
+        Ok(vec![
+            (0, 176, vec![0u8; 16]),
+            (1, 52, vec![0u8; 2 * 52 * 52]),
+        ])
+    };
+    let refusal = build_pairs_with(&short_rels, &empty, &[], short).unwrap_err();
+    assert_eq!(refusal.code, ART_SIZE);
+    assert!(refusal.describe().contains("61952"), "{}", refusal.describe());
+
+    // A missing kind is ART_MALFORMED.
+    let half_rels = vec![ReleaseView {
+        release_id: 4,
+        release: "Half".to_string(),
+        cover_sha256: Some(Value::String("cd".repeat(32))),
+    }];
+    let half = |_sha: &str| -> Result<Vec<(u16, u32, Vec<u8>)>, String> {
+        Ok(vec![(0, 176, vec![0u8; 2 * 176 * 176])])
+    };
+    assert_eq!(
+        build_pairs_with(&half_rels, &empty, &[], half)
+            .unwrap_err()
+            .code,
+        ART_MALFORMED
+    );
+
+    // ART_DIGEST_MISMATCH: a declared digest is verified, never copied.
+    let claimed_rels = vec![ReleaseView {
+        release_id: 5,
+        release: "Claimed".to_string(),
+        cover_sha256: Some(Value::String("ab".repeat(32))),
+    }];
+    let good = |_s: &str| -> Result<Vec<(u16, u32, Vec<u8>)>, String> {
+        Ok(vec![
+            (0, 176, vec![1u8; 2 * 176 * 176]),
+            (1, 52, vec![2u8; 2 * 52 * 52]),
+        ])
+    };
+    let pairs = build_pairs_with(&claimed_rels, &empty, &[], good).unwrap();
+    let mut real: BTreeMap<u16, String> = BTreeMap::new();
+    for (entry, _) in &pairs {
+        real.insert(
+            picapack::jsonutil::get(entry, "kind_id")
+                .and_then(picapack::jsonutil::py_int)
+                .unwrap() as u16,
+            picapack::jsonutil::get_str(entry, "sha256").unwrap(),
+        );
+    }
+    let mut declared = BTreeMap::new();
+    declared.insert((5i64, 0u16), real[&0].clone());
+    declared.insert((5i64, 1u16), real[&1].clone());
+    assert_eq!(
+        build_pairs_with(&claimed_rels, &declared, &[], good)
+            .unwrap()
+            .len(),
+        2,
+        "an honest claim passes"
+    );
+    let mut lying = BTreeMap::new();
+    lying.insert((5i64, 0u16), "0".repeat(64));
+    let refusal = build_pairs_with(&claimed_rels, &lying, &[], good).unwrap_err();
+    assert_eq!(refusal.code, ART_DIGEST_MISMATCH);
+    assert!(
+        refusal.describe().contains("refused rather than copied"),
+        "{}",
+        refusal.describe()
+    );
+
+    // publish refuses an existing file that belies its own name.
+    let dir = temp_dir("art-publish-bad");
+    let fake_sha = "ee".repeat(32);
+    std::fs::write(dir.join(format!("{fake_sha}.rgb444")), b"junk").unwrap();
+    let entry = Value::Object(vec![
+        ("sha256".to_string(), Value::String(fake_sha)),
+        ("release_id".to_string(), Value::Number(json::Number::Raw("6".into()))),
+        ("release".to_string(), Value::String("Served".into())),
+        ("bytes".to_string(), Value::Number(json::Number::Raw("4".into()))),
+    ]);
+    let refusal = publish(&[(entry, b"good".to_vec())], &dir).unwrap_err();
+    assert_eq!(refusal.code, ART_DIGEST_MISMATCH);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn manifest_cli_refuses_a_non_integer_allow_missing_art() {
+    let r = run_picauthor(&[
+        "manifest",
+        "--master",
+        &fixture_path("catalog.seed.jsonl"),
+        "--out",
+        "/dev/null",
+        "--no-art-write",
+        "--allow-missing-art",
+        "not-a-release",
+    ]);
+    assert_eq!(r.code, 1, "{}{}", r.stdout, r.stderr);
+    assert!(r.stderr.contains("--allow-missing-art"), "{}", r.stderr);
 }

@@ -21,14 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The pica packer's cover oracle is the pinned Pillow from the owning
-      # requirements file; a bare runner lacks it and the Python CTest rows
-      # red for an environment reason while local gates stay green.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Install the pinned cover oracle
-        run: python3 -m pip install --break-system-packages -r pica/tools/picapack/requirements.txt
+      # No Python and no Pillow: the pica packer and the JSONL authoring path are
+      # Rust (cargo is preinstalled on the runner) over the owned kin-lib rlibs,
+      # and every CTest row is a Rust suite or a Rust CLI golden.
       - name: Configure all family engines
         run: cmake --preset host-debug
       - name: Build all family engines

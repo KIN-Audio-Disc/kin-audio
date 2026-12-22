@@ -16,10 +16,9 @@ clock.
 | `src/reader.c` | record walk + frame iteration (unknown ids skipped by size) + typed getters |
 | `src/art.c` | the release art accessor: copy `2*w*h` RGB444 bytes for MEDALLION or TILE, or refuse (missing / malformed / too-small cap) |
 | `src/audio.c` | the AUDIO accessor: codec, channels, bits_per_sample, sample rate (bare Hz) and the audio asset id for one record; refuses missing / malformed / repeated frames with no fallback |
-| `tools/rust/` | the owned Rust packer workspace (`kin-picapack`): library + `picapack` binary over the sibling `kin-lib` rlibs, byte-parity proven against the Python packer including the JPEG covers (`cargo test --locked`, `tools/rust/README.md`) |
-| `tools/picapack/picapack.py` | the Python packer — kept while `tools/picauthor/picauthor.py` imports it (retirement pending the picauthor sidecar/SQLite decision) and Pillow stays the CI decode oracle (`tools/rust/README.md`) |
-| `tools/picauthor/picauthor.py` | the SQLite master-catalog authoring path: numbered migrations, JSONL review surface, fixture-first Discogs seeder, pre-pack gates (`tools/picauthor/README.md`) |
-| `tools/picauthor/migrations/0001_initial.sql` | the frozen initial master schema: artist, work, recording, release, release_track, asset (sha256), controlled tag vocabulary, typed identifier columns |
+| `tools/rust/` | the owned Rust workspace (`kin-picapack`): library + `picapack` (packer) and `picauthor` (JSONL authoring path) binaries over the sibling `kin-lib` rlibs, zero third-party crates — byte-parity proven against the retired Python tools including the JPEG covers (`cargo test --locked`, `tools/rust/README.md`) |
+| `tools/picauthor/README.md` | the `picauthor` command table: the JSONL master (`pica-master-jsonl` v1), the seeder, the pre-pack gates, the art/audio manifest and the audio fixture workflow (the binary lives in `tools/rust`) |
+| `fixtures/catalog.seed.jsonl` | the shipped master — the one authoring authority: the ten songs, one `pica-master-jsonl` v1 header plus one `{"row", "table"}` line per row |
 | `fixtures/master.sample.json` | the sample master the packer selftest packs twice |
 | `fixtures/master.seed.jsonl` | the seeded-master review surface (single-release Kind of Blue example, exported JSONL) |
 | `fixtures/discogs/kind-of-blue.json` | the original recorded fixture the single-seed path runs from with no network |
@@ -33,7 +32,7 @@ clock.
 | `docs/ART.md` | **pointer** to `docs/CATALOG.md` §13 — release art (the two sizes, RGB444, dither-at-blit, why neither size is derived from the other, the pipeline, the measured cost) moved there |
 | `docs/AUDIO.md` | **pointer** to `docs/CATALOG.md` §14 — the AUDIO frame (fields and units, the two-value codec enum, the refusal table, the packer's derived values, the census) moved there |
 | `docs/AUDIO-ASSETS.md` | **pointer** to `docs/CATALOG.md` §15 — where the audio BYTES live (the id rule, the manifest, one key two media, resolving an id without re-hashing) moved there |
-| `tests/` | `reader-core`, `bounds-overflow`, `forward-frames`, `test_art`, `test_audio`, `pack-layout` (the one `picapack.py --selftest` runner), `library-purity`, `test_author.py`, `test_audio_authoring.py` (authoring path) and `test_art_manifest.py` (art address/manifest from the wire); the Rust workspace's own rows are `pica-rust` and `pica-rust-cli` |
+| `tests/` | `reader-core`, `bounds-overflow`, `forward-frames`, `test_art`, `test_audio`, `library-purity` (C); the Rust workspace's own rows are `pica-rust` (`cargo test --locked`: packer, cover ingest, JSONL authoring, art manifest), `pica-rust-cli` (`picapack` golden row) and `picauthor-cli` (`picauthor` golden/refusal row). No Python runtime is required by the pica gate |
 
 v3 is a fixed core (36 bytes per record: what every row draw needs) plus a
 per-record frame section of `(id u16, size u16, payload)` — ID3-derived. An
@@ -79,11 +78,13 @@ file.
 ## Build
 
 ```bash
-cd kin-engines/pica
+cd kin-audio/pica
 cmake --preset host-debug && cmake --build --preset host-debug
 ctest --preset host-debug
-python3 tools/picapack/picapack.py --selftest
-cd tools/rust && cargo test --locked && cargo run --locked -- --selftest
+# or from the Rust workspace directly
+cd tools/rust && cargo test --locked
+cargo run --locked --bin picapack -- --selftest
+cargo run --locked --bin picauthor -- --selftest
 ```
 
 The packer refuses (named reason, non-zero exit): duplicate ISRC, a track
@@ -104,32 +105,40 @@ hash with no row.
 ## Authoring path
 
 ```bash
-cd kin-engines/pica
-python3 tools/picauthor/picauthor.py --db master.db migrate
-python3 tools/picauthor/picauthor.py --db master.db seed-all   # 20 fixtures, no network
-python3 tools/picauthor/audio_fetch.py select --db master.db --limit 10 \
-        --out fixtures/audio/selection.json      # track <-> Discogs video
-python3 tools/picauthor/audio_fetch.py fetch  --db master.db \
-        --selection fixtures/audio/selection.json # download, attach by hash
-python3 tools/picauthor/audio_fetch.py prune  --db master.db \
-        --selection fixtures/audio/selection.json # keep the ten songs
-python3 tools/picauthor/picauthor.py --db master.db export -o master.jsonl
-python3 tools/picauthor/picauthor.py --db master.db pack -o out.pica
-python3 tools/picauthor/picauthor.py --selftest
-python3 -m unittest -v test_author          # from tests/
+cd kin-audio/pica
+BIN=build/rust/debug/picauthor                            # built by the gate
+$BIN seed-all --dir fixtures/discogs --master /tmp/catalog.jsonl   # 20 fixtures, offline
+$BIN select --master /tmp/catalog.jsonl --limit 10 \
+        --out fixtures/audio/selection.json               # track <-> Discogs video
+$BIN fetch  --master /tmp/catalog.jsonl \
+        --selection fixtures/audio/selection.json         # download, attach
+$BIN prune  --master /tmp/catalog.jsonl \
+        --selection fixtures/audio/selection.json         # keep the ten songs
+$BIN attach --master /tmp/catalog.jsonl                   # replay provenance.json (offline)
+$BIN export --master /tmp/catalog.jsonl -o /tmp/catalog.seed.jsonl
+$BIN pack   --master fixtures/catalog.seed.jsonl -o /tmp/catalog.seed.pack
+$BIN manifest --master fixtures/catalog.seed.jsonl        # regenerate catalog.assets.json + art/
+$BIN --selftest
 ```
 
-`seed` seeds one release (default: the `kind-of-blue.json` fixture);
-`seed-all` seeds the whole `seed-*.json` catalog (twenty responses, 2,242
-rows). Both are offline unless `--online` is passed, which records missing
-fixtures verbatim first (token from `DISCOGS_TOKEN` only — never in a file).
-`audio_fetch fetch` is the one step that needs the network, and only for a
-song whose file is not already in `fixtures/audio/mp3/`; a file that is
-present is skipped, so the committed catalog can be rebuilt offline
+(`picauthor` and `picapack` are built by the gate at
+`pica/build/rust/debug/`; `cargo run --locked --bin picauthor -- …` from
+`tools/rust` is the same binary.) `seed` seeds one release (default: the
+`kind-of-blue.json` fixture); `seed-all` seeds the whole `seed-*.json` catalog
+(twenty responses, 2,242 rows). The host tool is **offline only** — the
+Python `--online` fetch was dropped with SQLite and is refused by name;
+recording a new fixture is an operator step (`docs/SEEDING.md`).
+`picauthor fetch` is the one step that needs the network, and only for a song
+whose file is not already in `fixtures/audio/mp3/`; a file that is present is
+skipped, and `picauthor attach` replays the recorded provenance offline, so
+the committed catalog is rebuilt with no network
 (`docs/CATALOG.md` §12.7, "Determinism proof").
 
-The SQLite master (`migrations/0001_initial.sql`), the JSONL review
-surface, and the deterministic packer agree byte for byte: packing the DB
-and packing its JSONL export yields the identical image. The Discogs
-seeder runs from `fixtures/discogs/` with no network unless `--online` is
-passed. Full command table and gate list: `tools/picauthor/README.md`.
+The JSONL master (`pica-master-jsonl` v1: a header line plus one
+`{"row", "table"}` line per row) is the one authoring authority; SQLite is
+gone (`--db`, `migrate` and `.db` masters are refused by name). The master,
+its canonical export and the deterministic packer agree byte for byte: the
+seeded master and its JSONL export pack to the identical image, and packing
+`fixtures/catalog.seed.jsonl` reproduces the committed golden. The Discogs
+seeder runs from `fixtures/discogs/` with no network. Full command table and
+gate list: `tools/picauthor/README.md`.

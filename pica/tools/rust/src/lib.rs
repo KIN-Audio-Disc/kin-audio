@@ -7,13 +7,21 @@
 //! crop -> box -> RGB444 pipeline, the AUDIO descriptor rules and the v3 wire
 //! packing — stays KIN-owned code in this crate.
 
+pub mod art;
 pub mod audio;
+pub mod audiofetch;
+pub mod author;
+pub mod author_selftest;
+pub mod commands;
 pub mod cover;
 pub mod fold;
 pub mod ingest;
 pub mod jsonutil;
+pub mod manifest;
 pub mod master;
 pub mod pack;
+pub mod pyjson;
+pub mod rows;
 pub mod selftest;
 
 pub use cover::{cover_source, cover_source_bytes, PackError};
