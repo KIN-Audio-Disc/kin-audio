@@ -110,33 +110,39 @@
         {
             "name": "host-tests",
             "configurePreset": "host-debug",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         },
         {
             "name": "kincapi-shim",
             "displayName": "Host suite + lib-mp3 shim proof",
             "configurePreset": "kincapi-shim",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         },
         {
             "name": "host-tests-sse",
             "configurePreset": "host-sse",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         },
         {
             "name": "host-tests-neon",
             "configurePreset": "host-neon",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         },
         {
             "name": "host-tests-tools",
             "configurePreset": "host-tools",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         },
         {
             "name": "device-tests",
             "configurePreset": "device",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         }
     ]
 }

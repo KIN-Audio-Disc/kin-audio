@@ -19,7 +19,8 @@
         {
             "name": "host-debug",
             "configurePreset": "host-debug",
-            "output": { "outputOnFailure": true }
+            "output": { "outputOnFailure": true },
+            "execution": { "jobs": 4 }
         }
     ]
 }

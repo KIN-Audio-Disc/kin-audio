@@ -26,4 +26,8 @@ jobs:
       - name: Build all family engines
         run: cmake --build --preset host-debug
       - name: Test all family engines
+        # Parallelism is declared once, in each CMakePresets.json test preset
+        # (execution.jobs: 4). Do NOT add -j here: that would be a second,
+        # conflicting authority. The root preset fans out to the four engine
+        # suites; each engine preset fans out to that engine's own CTest rows.
         run: ctest --preset host-tests --output-on-failure --no-tests=error
