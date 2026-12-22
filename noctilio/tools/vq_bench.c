@@ -16,6 +16,12 @@
  * Proprietary — KIN Apollo510D Lite. All rights reserved.
  */
 
+/* clock_gettime + CLOCK_MONOTONIC are POSIX, not C11: request them before
+ * any system header, and include the header that declares them. The host
+ * gate refused this file on Linux CI while macOS happened to expose them
+ * transitively. This is a build fix; no timing claim or benchmark changes. */
+#define _POSIX_C_SOURCE 199309L
+
 #include "noctilio/noctilio_vq.h"
 
 #include <inttypes.h>
@@ -23,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <time.h>
 
 #define CHUNK 4096u
