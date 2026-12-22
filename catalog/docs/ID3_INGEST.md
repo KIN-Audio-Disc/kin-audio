@@ -1,9 +1,17 @@
 # ID3 ingestion — `kin-release-song/1`
 
 Phase 2 is host-side and dependency-free: stdlib only, no mutagen/jsonschema/Pillow
-and no pip install. Pica is still only a projection; its v2 wire and `pica/`
-are untouched. The authority is `docs/RELEASE_SONG.md`, the schema and
-`src/validate.py`.
+and no pip install. Pica is still only a projection; the v2 wire gains only the
+additive `AUDIO2` amendment (`pica/docs/CATALOG.md` §7.7, §11.1, ADR 0007 §2).
+The authority is `docs/RELEASE_SONG.md`, the schema and `src/validate.py`.
+
+**Codec normalisation stays MP3 here.** `src/ingest.py` emits
+`codec: "MP3"` and the `.mp3` key for every ID3 audio file it imports; the
+canonical schema accepts the AUDIO2 codec/key set and `bits_per_sample` for
+documents authored outside this importer, but widening ingest's format
+detection/normalisation is host-tool work (ADR 0007 WP-C/WP-E), not this
+change. `bits_per_sample` is omitted on ingest output because MP3's only
+legal width is 16 and the packer/legacy fallback both read it as 16.
 
 ## Parser scope (`catalog/src/id3.py`)
 

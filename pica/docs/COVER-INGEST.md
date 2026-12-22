@@ -73,10 +73,12 @@ second exact 2x2 box of the 352x352 source; panel level = `(3n+7)//15` packed
 | golden/valid-sample-webp.rgb444-176.bin | 61952 | `d69cdf425432e43b712e90584c57935a1554838575b6360d9973cf347ecf930f` |
 | golden/valid-sample-webp.rgb222-52.bin | 2704 | `3026984ea784980265dea10d6f2b1a5158c8dd74e9124b30e525062351318340` |
 
-The shipped `fixtures/catalog.seed.pack` stays
-`0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a`;
-`test_catalog_seed_golden_did_not_move` asserts it. No existing golden moved,
-so no re-baseline of the ten vendored masters was needed.
+The shipped `fixtures/catalog.seed.pack` is
+`a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9`;
+`test_catalog_seed_golden_did_not_move` asserts it. The cover-ingest goldens
+and the authoring pixel pipeline did not move; the pack digest changed only
+because the AUDIO2 amendment adds a 16-byte frame per MP3 record, so no
+re-baseline of the ten vendored masters was needed.
 
 ## Pillow 13.0.0: role, footprint, decision
 

@@ -188,12 +188,16 @@
             "required": ["codec", "channels", "sample_rate_hz", "asset_id"],
             "additionalProperties": false,
             "properties": {
-              "codec": {"type": "string", "enum": ["NONE", "MP3"]},
+              "codec": {
+                "type": "string",
+                "enum": ["NONE", "MP3", "WAV", "FLAC", "AAC", "OPUS", "VORBIS", "ALAC"]
+              },
               "channels": {"type": "integer", "minimum": 0, "maximum": 2},
               "sample_rate_hz": {"type": "integer", "minimum": 0, "maximum": 192000},
+              "bits_per_sample": {"type": "integer", "enum": [8, 16, 24, 32]},
               "asset_id": {"type": "integer", "minimum": 0, "maximum": 4294967295},
               "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-              "key": {"type": "string", "pattern": "^audio/[0-9a-f]{64}\\.mp3$"},
+              "key": {"type": "string", "pattern": "^audio/[0-9a-f]{64}\\.(mp3|wav|flac|aac|opus|ogg|m4a)$"},
               "bytes": {"type": "integer", "minimum": 0}
             }
           },

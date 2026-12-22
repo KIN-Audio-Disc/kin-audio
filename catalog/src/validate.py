@@ -19,6 +19,30 @@ _ASCII_FOLD = "^[ -~]+$"
 _JSON_TYPES = frozenset({"null", "boolean", "object", "array", "number", "integer", "string"})
 _IDENTIFIER = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*\Z")
 
+# ADR 0007 §2 / pica/docs/CATALOG.md §7.7: the extension a codec's asset key
+# uses and the legal output bit depths. MP3 is 16-bit output (the legacy
+# AUDIO fallback also reads it as 16); WAV PCM 8/16/24/32; FLAC 8/16/24;
+# Vorbis is lib-vorbis's i16 profile and ALAC 16/24/32; AAC/Opus are reserved
+# wire values pending their crates (16-bit output).
+_AUDIO_EXT_BY_CODEC = {
+    "MP3": "mp3",
+    "WAV": "wav",
+    "FLAC": "flac",
+    "AAC": "aac",
+    "OPUS": "opus",
+    "VORBIS": "ogg",
+    "ALAC": "m4a",
+}
+_AUDIO_BITS_BY_CODEC = {
+    "MP3": (16,),
+    "WAV": (8, 16, 24, 32),
+    "FLAC": (8, 16, 24),
+    "AAC": (16,),
+    "OPUS": (16,),
+    "VORBIS": (16,),
+    "ALAC": (16, 24, 32),
+}
+
 
 class UnsupportedKeywordError(Exception):
     """A schema contains a keyword (or a form of one) this validator refuses."""
@@ -345,6 +369,8 @@ def _check_release_song(doc: dict) -> list[str]:
         audio = song.get("audio")
         if not isinstance(audio, dict):
             continue
+        codec = audio.get("codec")
+        ext = _AUDIO_EXT_BY_CODEC.get(codec)
         sha256 = audio.get("sha256")
         if isinstance(sha256, str):
             expected_asset = int(sha256[:8], 16)
@@ -352,30 +378,47 @@ def _check_release_song(doc: dict) -> list[str]:
                 out.append(
                     f"AUDIO_ASSET_ID_MISMATCH {base}.audio.asset_id: {_fmt(audio.get('asset_id'))} "
                     f"!= first four digest bytes {expected_asset}")
-            expected_key = "audio/" + sha256 + ".mp3"
-            if audio.get("key") != expected_key:
-                out.append(
-                    f"AUDIO_KEY_MISMATCH {base}.audio.key: {_fmt(audio.get('key'))} != {_fmt(expected_key)}")
+            if ext is not None:
+                expected_key = "audio/" + sha256 + "." + ext
+                if audio.get("key") != expected_key:
+                    out.append(
+                        f"AUDIO_KEY_MISMATCH {base}.audio.key: {_fmt(audio.get('key'))} != {_fmt(expected_key)}")
 
-        codec = audio.get("codec")
         if codec == "NONE":
             bad = [name for name, value in (
                 ("channels", audio.get("channels")),
                 ("sample_rate_hz", audio.get("sample_rate_hz")),
                 ("asset_id", audio.get("asset_id")),
             ) if value != 0]
-            if "sha256" in audio:
-                bad.append("sha256")
+            for name in ("sha256", "key", "bytes", "bits_per_sample"):
+                if name in audio:
+                    bad.append(name)
             if bad:
                 out.append(
                     f"NONE_WITH_PARAMETERS {base}.audio: codec NONE forbids {', '.join(bad)}")
-        elif codec == "MP3":
+        elif codec in _AUDIO_BITS_BY_CODEC:
+            missing_code = ("MP3_MISSING_PARAMETERS" if codec == "MP3"
+                            else "AUDIO_MISSING_PARAMETERS")
             channels = audio.get("channels")
             if not (isinstance(channels, int) and not isinstance(channels, bool) and 1 <= channels <= 2):
-                out.append(f"MP3_MISSING_PARAMETERS {base}.audio.channels: MP3 requires 1 or 2 channels")
+                out.append(
+                    f"{missing_code} {base}.audio.channels: {codec} requires 1 or 2 channels")
             rate = audio.get("sample_rate_hz")
             if not (_is_number(rate) and rate > 0):
-                out.append(f"MP3_MISSING_PARAMETERS {base}.audio.sample_rate_hz: MP3 requires a rate above 0")
+                out.append(
+                    f"{missing_code} {base}.audio.sample_rate_hz: {codec} requires a rate above 0")
+            legal_bits = _AUDIO_BITS_BY_CODEC[codec]
+            bits = audio.get("bits_per_sample")
+            if bits is None:
+                if codec != "MP3":
+                    out.append(
+                        f"AUDIO_MISSING_PARAMETERS {base}.audio.bits_per_sample: "
+                        f"{codec} requires bits_per_sample")
+            elif not (_is_integer(bits) and bits in legal_bits):
+                out.append(
+                    f"AUDIO_BITS_ILLEGAL {base}.audio.bits_per_sample: "
+                    f"{codec} legal bit depths are "
+                    f"{'/'.join(str(b) for b in legal_bits)}")
 
         credits = song.get("credits")
         if isinstance(credits, list):

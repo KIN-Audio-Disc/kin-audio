@@ -467,7 +467,7 @@ class PackerDefaultTest(unittest.TestCase):
             r = run(PACKER, "pack", src, "-o", out)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("packer default", r.stdout)
-            self.assertIn("MP3/%d Hz/2 ch" % FIXTURE_AUDIO_RATE, r.stdout)
+            self.assertIn("MP3/16-bit/%d Hz/2 ch" % FIXTURE_AUDIO_RATE, r.stdout)
             with open(out, "rb") as fh:
                 img = fh.read()
         # the frame is still present and says MP3 / 44100 / 2 channels

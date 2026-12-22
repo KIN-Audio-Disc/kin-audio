@@ -114,6 +114,87 @@ class ValidateGoldenTest(unittest.TestCase):
         doc["songs"][0]["audio"]["key"] = "audio/0000000000000000000000000000000000000000000000000000000000000000.mp3"
         self.assert_refusal(doc, "AUDIO_KEY_MISMATCH")
 
+    def test_new_audio_codecs_and_extensions(self):
+        # ADR 0007 §2: every codec value and its asset-key extension is
+        # accepted, with its legal bits_per_sample when the field is present.
+        legal = {
+            "MP3": ("mp3", 16),
+            "WAV": ("wav", 24),
+            "FLAC": ("flac", 16),
+            "AAC": ("aac", 16),
+            "OPUS": ("opus", 16),
+            "VORBIS": ("ogg", 16),
+            "ALAC": ("m4a", 24),
+        }
+        for codec, (ext, bits) in legal.items():
+            with self.subTest(codec=codec):
+                doc = self.doc()
+                audio = doc["songs"][0]["audio"]
+                sha = audio["sha256"]
+                audio["codec"] = codec
+                audio["bits_per_sample"] = bits
+                audio["key"] = f"audio/{sha}.{ext}"
+                self.assertEqual(validate(self.schema, doc), [])
+
+    def test_audio_codec_extension_disagreement(self):
+        doc = self.doc()
+        audio = doc["songs"][0]["audio"]
+        audio["codec"] = "WAV"
+        audio["bits_per_sample"] = 16
+        self.assert_refusal(doc, "AUDIO_KEY_MISMATCH")  # key still .mp3
+
+    def test_audio_bits_illegal_for_codec(self):
+        doc = self.doc()
+        doc["songs"][0]["audio"]["bits_per_sample"] = 8  # schema allows 8
+        self.assert_refusal(doc, "AUDIO_BITS_ILLEGAL")
+        doc = self.doc()
+        doc["songs"][0]["audio"].update({
+            "codec": "FLAC", "bits_per_sample": 32,
+            "key": "audio/" + doc["songs"][0]["audio"]["sha256"] + ".flac",
+        })
+        self.assert_refusal(doc, "AUDIO_BITS_ILLEGAL")
+
+    def test_audio_bits_required_for_non_mp3(self):
+        doc = self.doc()
+        audio = doc["songs"][0]["audio"]
+        audio["codec"] = "WAV"
+        audio["key"] = "audio/" + audio["sha256"] + ".wav"
+        del audio["bits_per_sample"]
+        self.assert_refusal(doc, "AUDIO_MISSING_PARAMETERS")
+
+    def test_audio_bits_schema_enum(self):
+        doc = self.doc()
+        doc["songs"][0]["audio"]["bits_per_sample"] = 12
+        self.assert_refusal(doc, "ENUM")
+
+    def test_non_mp3_parameters_are_checked(self):
+        doc = self.doc()
+        audio = doc["songs"][0]["audio"]
+        audio.update({"codec": "WAV", "bits_per_sample": 16,
+                      "channels": 0,
+                      "key": "audio/" + audio["sha256"] + ".wav"})
+        self.assert_refusal(doc, "AUDIO_MISSING_PARAMETERS")
+        doc = self.doc()
+        audio = doc["songs"][0]["audio"]
+        audio.update({"codec": "WAV", "bits_per_sample": 16,
+                      "sample_rate_hz": 0,
+                      "key": "audio/" + audio["sha256"] + ".wav"})
+        self.assert_refusal(doc, "AUDIO_MISSING_PARAMETERS")
+
+    def test_audio_key_extension_pattern_and_hex(self):
+        doc = self.doc()
+        audio = doc["songs"][0]["audio"]
+        audio["key"] = "audio/" + audio["sha256"] + ".mp4"
+        self.assert_refusal(doc, "PATTERN")
+        doc = self.doc()
+        doc["songs"][0]["audio"]["sha256"] = "ABCDEF" + "0" * 58
+        self.assert_refusal(doc, "PATTERN")
+
+    def test_unknown_audio_codec_refused(self):
+        doc = self.doc()
+        doc["songs"][0]["audio"]["codec"] = "WMA"
+        self.assert_refusal(doc, "ENUM")
+
     def test_none_with_parameters(self):
         doc = self.doc()
         doc["songs"][1]["audio"]["channels"] = 2

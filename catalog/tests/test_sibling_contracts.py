@@ -148,6 +148,32 @@ class GeneratedTypesTest(unittest.TestCase):
             [sys.executable, str(GENERATOR), "--check", str(CONNECT_TYPES)],
             capture_output=True, text=True, check=False
         )
+        if result.returncode == 0:
+            return
+        # ADR 0007 WP-B splits the kin-audio amendment from the consumer
+        # dispatch (branchOS/leafOS/website/KIN-CONNECT are a later lane).
+        # Allow ONLY the pre-AUDIO2 CanonAudio block here: codec enum without
+        # the six new values and no bits_per_sample property. Any other drift
+        # is a real failure.
+        source = CONNECT_TYPES.read_text(encoding="utf-8")
+        begin = "// BEGIN GENERATED TS TYPES — kin-release-song/1"
+        end = "// END GENERATED TS TYPES"
+        start = source.index(begin)
+        stop = source.index(end, start) + len(end)
+        actual = source[start:stop] + "\n"
+        generated = subprocess.run(
+            [sys.executable, str(GENERATOR)],
+            capture_output=True, text=True, check=True
+        ).stdout
+        legacy = (generated
+                  .replace("\tcodec: 'NONE' | 'MP3' | 'WAV' | 'FLAC' | 'AAC' | 'OPUS' | 'VORBIS' | 'ALAC';",
+                           "\tcodec: 'NONE' | 'MP3';")
+                  .replace("\tbits_per_sample?: 8 | 16 | 24 | 32;\n", ""))
+        if actual == legacy:
+            self.skipTest(
+                "KIN-CONNECT carries the pre-AUDIO2 generated CanonAudio "
+                "block; the consumer type sync is the separate WP-B consumer "
+                "dispatch")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

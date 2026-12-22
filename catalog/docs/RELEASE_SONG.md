@@ -4,9 +4,11 @@ Status: **authoritative**. This file, `catalog/schema/kin-release-song-1.json`
 and `catalog/src/validate.py` are the authority for release and song data in
 KIN. The authority lives in `kin-engines`, not in KIN-AGENTS: KIN Connect,
 leafOS and the web consume it from this repository. Pica remains a
-proof-of-concept serialization/projection of this model; its frozen v2 wire
-(`pica/docs/CATALOG.md`) is unchanged by this contract — no frame id, record
-core, packer output or asset manifest is added, moved or reinterpreted here.
+proof-of-concept serialization/projection of this model; its v2 wire
+(`pica/docs/CATALOG.md`) is unchanged by this contract except for the
+additive `AUDIO2` amendment (`pica/docs/CATALOG.md` §7.7, §11.1, ADR 0007 §2)
+— this contract accepts its codec/key set and `bits_per_sample`, and adds no
+record core or asset manifest of its own.
 Phase 1 is the foundation: contract, schema, validator, golden fixture, tests
 and gate wiring. It does not include an ID3 importer, a Pica projector or any
 consumer change.
@@ -44,16 +46,31 @@ algorithm; the canonical text is never replaced by its fold.
 | `credits[]` | `role` `PRODUCER`\|`WRITER`\|`USER`, `name` text | `role_name` text — required for `USER`, forbidden for `PRODUCER`/`WRITER` |
 | `tags[]` | unique printable-ASCII strings | — |
 | `identifiers` | — | `isrc` `^[A-Z0-9]{12}$`, `iswc` `^T[0-9]{10}$` |
-| `audio` | `codec` `NONE`\|`MP3`, `channels` 0..2, `sample_rate_hz` 0..192000, `asset_id` 0..4294967295 | `sha256`, `key` `^audio/<sha256>\\.mp3$`, `bytes` ≥0 |
+| `audio` | `codec` `NONE`\|`MP3`\|`WAV`\|`FLAC`\|`AAC`\|`OPUS`\|`VORBIS`\|`ALAC`, `channels` 0..2, `sample_rate_hz` 0..192000, `asset_id` 0..4294967295 | `bits_per_sample` 8\|16\|24\|32, `sha256`, `key` `^audio/<sha256>\\.(mp3\|wav\|flac\|aac\|opus\|ogg\|m4a)$`, `bytes` ≥0 |
 | `provenance` | `source_refs` array of `{system, key}`, `id3` array of `{id, encoding 0..3, language, description, flags 0..255, value_base64}` | — |
 | `custom[]` | unique folded-ASCII `name`, string `value` | — |
 
 Audio invariants: with `sha256` present, `asset_id == int(sha256[:8], 16)`
-and `key == "audio/" + sha256 + ".mp3"`; `NONE` means `channels`,
-`sample_rate_hz` and `asset_id` are 0 and no `sha256` is present; `MP3` means
-1..2 channels and a rate above 0. Cover art obeys `bytes == 2 * w * h`.
-Every song's `release_id` equals `release.release_id`, and the pair is unique
-across `songs`. `custom` names are unique within a song.
+and `key == "audio/" + sha256 + "." + ext`, where `ext` is the codec's
+asset-key extension: `MP3 -> mp3`, `WAV -> wav`, `FLAC -> flac`,
+`AAC -> aac`, `OPUS -> opus`, `VORBIS -> ogg`, `ALAC -> m4a` (one key, two
+media: eMMC path and R2 object key, `pica/docs/CATALOG.md` §15.3); `NONE`
+means `channels`, `sample_rate_hz` and `asset_id` are 0 and no `sha256`,
+`key`, `bytes` or `bits_per_sample` is present; a non-`NONE` codec means 1..2
+channels and a rate above 0. `bits_per_sample` is the output sample width and
+must be legal for the codec: MP3 16 (optional — the only legal value, and the
+legacy `AUDIO` fallback reads it as 16), WAV PCM 8/16/24/32, FLAC 8/16/24,
+Vorbis 16 (the `lib-vorbis` i16 profile), ALAC 16/24/32, AAC/Opus 16 (reserved
+wire values until their crates land). `bits_per_sample` is required for every
+non-`MP3` codec. Cover art obeys `bytes == 2 * w * h`. Every song's
+`release_id` equals `release.release_id`, and the pair is unique across
+`songs`. `custom` names are unique within a song.
+
+**Ingest codec policy (not changed here).** `src/ingest.py` still normalises
+ID3-tagged audio to `codec: "MP3"` and its `.mp3` key; widening ingest's
+format detection/normalisation is host-tool work (ADR 0007 WP-C/WP-E), not
+this contract. Non-MP3 canonical documents enter through direct
+authoring/projection and are validated here.
 
 ## 3. Named refusals
 
@@ -71,8 +88,9 @@ an object member and `[n]` an array index. A refusal never partially imports.
 | `AMBIGUOUS_DATE` | TDRC and TYER years conflict; neither is guessed |
 | `DUPLICATE_TRACK_KEY` | repeated `(release_id, track_no)` |
 | `RELEASE_ID_MISMATCH` | song `release_id` differs from `release.release_id` |
-| `AUDIO_ASSET_ID_MISMATCH` / `AUDIO_KEY_MISMATCH` | digest-derived `asset_id` / derived `key` disagrees |
-| `NONE_WITH_PARAMETERS` / `MP3_MISSING_PARAMETERS` | codec/parameter contradiction |
+| `AUDIO_ASSET_ID_MISMATCH` / `AUDIO_KEY_MISMATCH` | digest-derived `asset_id` / derived `key` disagrees (including a key extension that does not match the codec) |
+| `NONE_WITH_PARAMETERS` / `MP3_MISSING_PARAMETERS` / `AUDIO_MISSING_PARAMETERS` | codec/parameter contradiction (NONE carrying any parameter/asset key; MP3 or another codec missing channels, rate or required bits) |
+| `AUDIO_BITS_ILLEGAL` | `bits_per_sample` is not legal for the codec |
 | `USER_CREDIT_ROLE_NAME_REQUIRED` / `CREDIT_ROLE_NAME_FORBIDDEN` | credit role/role_name contradiction |
 | `DUPLICATE_CUSTOM_NAME` | repeated custom name in one song |
 | `ART_BYTES_MISMATCH` | art `bytes != 2*w*h` |
@@ -121,8 +139,9 @@ projections: neither owns this authority.
 
 `catalog/schema/kin-release-song-1.json` is draft 2020-12 with `$id`
 `kin-release-song/1`; `catalog/fixtures/golden/canonical-1.json` is the clean
-fixture (two songs, both codecs, both art kinds and non-ASCII canon with ASCII
-fold); `catalog/tests/test_validate.py` mutates copies of that fixture for the
-named refusals. The CTest entry `catalog` runs unittest from the engine source
+fixture (two songs, both codecs, `bits_per_sample` on the MP3 song, both art
+kinds and non-ASCII canon with ASCII fold); `catalog/tests/test_validate.py`
+mutates copies of that fixture for the named refusals, including the AUDIO2
+codec/extension/bit-depth rules. The CTest entry `catalog` runs unittest from the engine source
 directory with `PYTHONPATH` set; the root gate lists `catalog` in
 `KIN_GATE_ENGINES`.

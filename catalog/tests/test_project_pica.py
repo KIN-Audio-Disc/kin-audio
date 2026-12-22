@@ -29,6 +29,7 @@ import picapack  # noqa: E402  (frozen pica source, imported read-only)
 
 F_TAGS = 0x0007
 F_AUDIO = 0x000A
+F_AUDIO2 = 0x000B
 CORE_SIZE = 36
 _AUDIO_SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
@@ -105,6 +106,7 @@ class ProjectionTest(unittest.TestCase):
         self.assertEqual(first["audio_codec"], "MP3")
         self.assertEqual(first["audio_channels"], 2)
         self.assertEqual(first["audio_sample_rate"], 44100)
+        self.assertEqual(first["audio_bits_per_sample"], 16)
         self.assertEqual(first["audio_sha256"], _AUDIO_SHA)
 
         self.assertEqual(second["credits"], [{"role": "WRITER", "name": "Ada Étoile"}])
@@ -112,6 +114,7 @@ class ProjectionTest(unittest.TestCase):
         self.assertEqual(second["audio_codec"], "NONE")
         self.assertEqual(second["audio_channels"], 0)
         self.assertEqual(second["audio_sample_rate"], 0)
+        self.assertNotIn("audio_bits_per_sample", second)
         self.assertNotIn("audio_sha256", second)
         self.assertNotIn("custom", second)
         self.assertNotIn("isrc", second)
@@ -168,6 +171,7 @@ class PicaPackTest(unittest.TestCase):
         self.assertEqual([rid for rid, _, _ in rows], [1, 2])
 
         parsed_audio = []
+        parsed_audio2 = []
         for rid, core_asset, frames in rows:
             self.assertEqual(len(frames[F_AUDIO]), 1)
             audio_payload = frames[F_AUDIO][0]
@@ -178,13 +182,51 @@ class PicaPackTest(unittest.TestCase):
             parsed_audio.append((rid, core_asset,
                                  [struct.unpack_from("<BBII", audio_payload)]))
             self.assertEqual(core_asset, struct.unpack_from("<I", audio_payload, 6)[0])
+            if rid == 1:
+                # MP3 record: AUDIO2 is present too (ADR 0007 §2).
+                self.assertEqual(len(frames[F_AUDIO2]), 1)
+                a2 = frames[F_AUDIO2][0]
+                self.assertEqual(len(a2), picapack.AUDIO2_PAYLOAD_LEN)
+                self.assertEqual(len(a2), 12)
+                parsed_audio2.append((rid, core_asset,
+                                      [struct.unpack_from("<HBBII", a2)]))
+            else:
+                # NONE record: AUDIO only; AUDIO2 has no NONE codec.
+                self.assertNotIn(F_AUDIO2, frames)
+                parsed_audio2.append((rid, core_asset, []))
 
-        # picapack.record_audio is a second, wire-only parser of the same image.
+        # picapack.record_audio/record_audio2 are second, wire-only parsers.
         self.assertEqual(picapack.record_audio(image1), parsed_audio)
+        self.assertEqual(picapack.record_audio2(image1), parsed_audio2)
         self.assertEqual(parsed_audio, [
             (1, 19088743, [(1, 2, 44100, 19088743)]),
             (2, 0, [(0, 0, 0, 0)]),
         ])
+        self.assertEqual(parsed_audio2, [
+            (1, 19088743, [(1, 2, 16, 44100, 19088743)]),
+            (2, 0, []),
+        ])
+
+    def test_wav_projection_carries_bits_and_audio2_only(self):
+        doc = canonical()
+        audio = doc["songs"][0]["audio"]
+        audio.update({
+            "codec": "WAV", "channels": 1, "sample_rate_hz": 48000,
+            "bits_per_sample": 24,
+            "key": "audio/" + _AUDIO_SHA + ".wav",
+        })
+        self.assertEqual(validate(SCHEMA, doc), [])
+        master, _losses = project(doc)
+        first = master["tracks"][0]
+        self.assertEqual(first["audio_codec"], "WAV")
+        self.assertEqual(first["audio_bits_per_sample"], 24)
+        image, _sections = picapack.pack_master(master)
+        rows = {rid: frames for rid, _c, frames in wire_rows(image)}
+        self.assertNotIn(F_AUDIO, rows[1])
+        self.assertEqual(len(rows[1][F_AUDIO2]), 1)
+        self.assertEqual(
+            struct.unpack_from("<HBBII", rows[1][F_AUDIO2][0]),
+            (2, 1, 24, 48000, 19088743))
 
 
 class CliTest(unittest.TestCase):

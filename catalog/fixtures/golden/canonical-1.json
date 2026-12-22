@@ -62,6 +62,7 @@
         "codec": "MP3",
         "channels": 2,
         "sample_rate_hz": 44100,
+        "bits_per_sample": 16,
         "asset_id": 19088743,
         "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         "key": "audio/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.mp3",

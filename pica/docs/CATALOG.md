@@ -2,15 +2,17 @@
 
 # CATALOG — the pica catalogue spec (format v2)
 
-Status: **frozen**, amended twice — §10 (the THUMB frame is gone; release
-art replaced it) and §11 (the AUDIO frame is added, additive: no existing
-byte moved). This document is the wire contract for the v2 packed catalog
-(fixed core + skippable ID3-style frames). The C reader
+Status: **frozen**, amended three times — §10 (the THUMB frame is gone;
+release art replaced it), §11 (the AUDIO frame is added, additive: no existing
+byte moved) and §11.1 (the AUDIO2 frame is added, additive: no existing byte
+moved, project `pica` 2.0.0 → 2.1.0). This document is the wire contract for
+the v2 packed catalog (fixed core + skippable ID3-style frames). The C reader
 (`include/pica/pica.h`, `src/catalog.c`, `src/reader.c`, `src/art.c`,
 `src/audio.c`) and the host packer (`tools/picapack/picapack.py`) match it
 byte for byte. Change nothing here without a format-version bump and an
-owner sign-off — the exceptions are recorded in §10 and §11, and neither
-moved an existing byte.
+owner sign-off — the exceptions are recorded in §10, §11 and §11.1, and none
+moved an existing byte. The wire header's `version` stays `2`: a minor
+amendment, not a new wire major.
 
 Implements `catalog/docs/RELEASE_SONG.md` §9 (v2: fixed core plus
 skippable frames, ID3-derived).
@@ -54,8 +56,8 @@ commands that reproduce the section table, and `shasum -a 256` the digest).
 `tests/test_pack.py` rejects every retired figure and requires these.
 
 ```
-fixtures/catalog.seed.pack        676,888 B
-sha256 (the pack)                 0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a
+fixtures/catalog.seed.pack        677,048 B
+sha256 (the pack)                 a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9
 records                           10
 releases with art                 10   (10 MEDALLIONs + 10 TILEs = 20 artefacts)
 header                            48 B
@@ -63,12 +65,16 @@ vocabulary                        209 B  (23 entries)
 roles                             18 B   (2 roles: PRODUCER, WRITER)
 strings                           1,519 B (49 entries)
 art section                       673,964 B (table 364 + 673,600 B of pixels)
-records + frames                  1,130 B (of which AUDIO is 140 B = 10 x 14 B)
-total                             676,888 B
+records + frames                  1,290 B (of which AUDIO is 140 B = 10 x 14 B
+                                   and AUDIO2 is 160 B = 10 x 16 B)
+total                             677,048 B
 storage budget (DEFAULT_BUDGET)   8,388,608 B — a policy cap, not a medium
-inline window (APP_MAX_SIZE)      1,179,648 B -> 502,760 B (42.6%) free
+inline window (APP_MAX_SIZE)      1,179,648 B -> 502,600 B (42.6%) free
 vendored audio                    56.7 MB (56,683,742 B), 10 files, key audio/<sha256>.mp3
-audio bytes inside the image      0 B — 14 B per record names the id and nothing else
+audio bytes inside the image      0 B — 30 B per MP3 record names the id
+                                   (AUDIO 14 + AUDIO2 16) and nothing else
+pre-AUDIO2 compatibility vector   fixtures/catalog.seed.audio-v1.pack (retained
+                                   byte-for-byte; old readers ignore AUDIO2)
 ```
 
 ## 0. Conventions
@@ -209,7 +215,8 @@ id u16, size u16, payload[size]
 | `0x0006` | ISWC     | no  | 11 bytes ASCII (`T` + 9 digits + check) |
 | `0x0007` | TAGS     | no  | `ceil(vocab_count / 8)` bytes bitmask over the vocabulary |
 | `0x0008` | USER     | yes | `name_len u8`, folded name, value bytes (`size - 1 - name_len`) — the custom-field escape hatch |
-| `0x000A` | AUDIO    | no  | `codec u8`, `channels u8`, `sample_rate u32`, `asset u32` — the decoder's parameters (§7.6); 10 payload bytes, 14 on the wire |
+| `0x000A` | AUDIO    | no  | `codec u8`, `channels u8`, `sample_rate u32`, `asset u32` — the frozen MP3-only decoder parameters (§7.6); 10 payload bytes, 14 on the wire |
+| `0x000B` | AUDIO2   | no  | `codec u16`, `channels u8`, `bits_per_sample u8`, `sample_rate u32`, `asset u32` — full decoder parameters (§7.7); 12 payload bytes, 16 on the wire |
 
 **`0x0009` is retired.** It was `THUMB`, a per-record inline thumbnail (§10).
 A reader that has never heard of it skips it by its size, which is the frame
@@ -227,12 +234,13 @@ decoder's parameters as a thumbnail, so `AUDIO` takes `0x000A` (§11).
   `ISRC` (16 B) ≈ **~76 B of frames** plus the 36-byte core. A bare record
   omits frames and costs only the core.
 - Records carry **no art**, so the record section is small and grows only
-  with the music: the shipped ten records cost 1,130 B, of which 140 B
-  (12.4%) is the one `AUDIO` frame each carries — 14 B x 10 (§7.6).
+  with the music: the shipped ten records cost 1,290 B, of which 300 B
+  (23.3%) is the audio metadata each carries — `AUDIO` 14 B x 10 (§7.6) plus
+  `AUDIO2` 16 B x 10 (§7.7).
 - Release art is **67,360 B per release** (176x176 and 52x52, both RGB444:
   `2*176*176 + 2*52*52`), plus 36 B of table entry. For the shipped ten
   releases that is 673,600 B of pixels and 364 B of table — **673,964 B**,
-  which is 99.6% of the 676,888 B image. (§13.6 has the measurement;
+  which is 99.6% of the 677,048 B image. (§13.6 has the measurement;
   `docs/BUDGET.md` §1 has why this is not measured against the flashing
   tool's window: the catalog ships to block storage.) Art is the line item to
   watch, and it is proportional to the release count rather than the track
@@ -307,13 +315,14 @@ payload[10]
 
 | Off | Size | Field         | Meaning |
 |-----|------|---------------|---------|
-| 0   | 1    | `codec`       | `0` = NONE, `1` = MP3 (§11 explains why that is the whole enum) |
+| 0   | 1    | `codec`       | `0` = NONE, `1` = MP3 — this frame is frozen MP3-only (§11 explains why; the wider enum lives only in AUDIO2, §7.7) |
 | 1   | 1    | `channels`    | `1` = mono, `2` = stereo; `0` only alongside `codec == 0` |
 | 2   | 4    | `sample_rate` | **bare Hz**, not kHz and not a logarithmic index: `44100` means 44100 samples/s |
 | 6   | 4    | `asset`       | the audio asset id this frame describes; must equal the core's `audio_asset` (§6) |
 
-Cost: **4 header + 10 payload = 14 bytes per record** (ten records = 140 B of
-the 1,130 B record section, 0.02% of the image). It repeats no field for a
+Cost: **4 header + 10 payload = 14 bytes per record** on MP3 and NONE records
+(ten shipped records = 140 B of the 1,290 B record section, 0.01% of the
+image). It repeats no field for a
 decoder's convenience that the core already holds, except the asset id — and
 that is deliberate: the frame is self-contained for a decoder while the core
 stays self-contained for a row draw, so the reader CHECKS the two agree
@@ -337,9 +346,74 @@ rule and the header states it in full.
 `asset != core.audio_asset`. Every one is `PICA_ERR_CRC` and not one byte of
 the caller's struct is written. `asset == 0` with `codec == 1` is legal and
 means the parameters are known while the bytes are not provisioned yet (§6:
-`0` = none).
+`0` = none). When `AUDIO2` is also present, the two must agree on codec
+1/MP3 and the shared fields (channels, rate, asset) or the record is
+`PICA_ERR_CRC` (§7.7).
 
-**No frame is not a default.** A record without an `AUDIO` frame is
+### 7.7 AUDIO2 — full decoder parameters (§11.1)
+
+`AUDIO2` is the additive frame that carries output sample width and the
+wider codec enum. It is preferred over `AUDIO` when present; `AUDIO` stays
+frozen at MP3-only so old packs and old readers keep working.
+
+```
+id     u16  = 0x000B
+size   u16  = 12
+payload[12]
+```
+
+| Off | Size | Field            | Meaning |
+|-----|------|------------------|---------|
+| 0   | 2    | `codec`          | `1` = MP3, `2` = WAV PCM, `3` = FLAC, `4` = AAC, `5` = Opus, `6` = Vorbis, `7` = ALAC (4..7 reserved wire values until their crates land) |
+| 2   | 1    | `channels`       | `1` = mono, `2` = stereo |
+| 3   | 1    | `bits_per_sample`| output sample bits: `8`, `16`, `24`, `32`, legal for the codec (table below) |
+| 4   | 4    | `sample_rate`    | **bare Hz** (`44100`), same unit as `AUDIO`; `> 0` |
+| 8   | 4    | `asset`          | first four bytes of the asset SHA-256, big-endian; must equal the core's `audio_asset`; `!= 0` |
+
+Legal bit widths per codec (ADR 0007 §2; clients must not guess):
+
+| Codec | Value | `bits_per_sample` |
+|---|---|---|
+| MP3 | `1` | `16` (output width; also the legacy `AUDIO` fallback width) |
+| WAV PCM | `2` | `8`, `16`, `24`, `32` |
+| FLAC | `3` | `8`, `16`, `24` |
+| AAC (reserved) | `4` | `16` until its crate states otherwise |
+| Opus (reserved) | `5` | `16` until its crate states otherwise |
+| Vorbis | `6` | `16` (the `lib-vorbis` i16 output profile) |
+| ALAC | `7` | `16`, `24`, `32` (`lib-alac` stream bit depth) |
+
+Cost: **4 header + 12 payload = 16 bytes per record**. The shipped ten MP3
+records carry both frames (140 B `AUDIO` + 160 B `AUDIO2` = 300 B); non-MP3
+records carry only `AUDIO2`.
+
+**Reader rules.**
+
+- `AUDIO` (`0x000A`) is frozen MP3-only; no codec beyond `0`/`1` is legal in
+  it.
+- New readers **prefer `AUDIO2`, fall back to `AUDIO`**.
+- A record carrying **both** must agree on codec 1/MP3 for the shared fields
+  (codec, channels, sample_rate, asset); any disagreement — including legacy
+  `NONE` beside an `AUDIO2` — is `PICA_ERR_CRC`.
+- `AUDIO2` is read independently; a repeated `AUDIO2` is `PICA_ERR_CRC` (as is
+  a repeated `AUDIO`). A malformed `AUDIO2` is never hidden by falling back
+  to a valid `AUDIO`.
+- Every `AUDIO2` self-consistency failure is `PICA_ERR_CRC`: wrong size,
+  codec `0` or `>= 8`, channels outside `1..2`, illegal `bits_per_sample`,
+  `sample_rate == 0`, `asset == 0`, or `asset != core.audio_asset`.
+- **Old readers** skip unknown `0x000B` by its size (the frame rule, §7.1): a
+  record carrying only `AUDIO2` reads as no audio on a pre-000B reader — a
+  playback refusal, never a wrong decode. MP3 records keep `AUDIO` for
+  old-reader compatibility.
+- The legacy `AUDIO` fallback reports MP3 with `bits_per_sample = 16`, NONE
+  with `0`.
+
+**Asset key.** `audio/<sha256>.<ext>`, with extension per codec: mp3→`mp3`,
+wav→`wav`, flac→`flac`, aac→`aac`, opus→`opus`, vorbis→`ogg`, alac→`m4a`. The
+manifest `key` remains the authority — a consumer never assumes a path — and
+the catalog schema/validate and `catalog/docs/RELEASE_SONG.md` accept the
+extension set and `bits_per_sample`.
+
+**No frame is not a default.** A record without either `AUDIO` or `AUDIO2` is
 `PICA_ERR_MISSING`, and its audio state is codec NONE — the value `0` a
 zero-initialised `pica_audio_t` already holds. The reader never falls back to
 MP3, and a client treats both "no frame" and "codec NONE" as a playback
@@ -357,10 +431,13 @@ refusal (§14.4), not as a best guess at what the bytes might be.
   geometry and not one byte, so the caller can size and retry; `out == NULL
   && cap == 0` is the size query; `PICA_ERR_MISSING`, `PICA_ERR_CRC` and
   `PICA_ERR_BOUNDS` zero the geometry and write nothing.
-- Audio has one accessor under the same discipline (`pica_audio_at`, §7.6):
-  `PICA_OK` fills a `pica_audio_t`; `PICA_ERR_MISSING` writes nothing and
-  means codec NONE; `PICA_ERR_CRC` / `PICA_ERR_BOUNDS` write nothing at all.
-  The reader never invents a codec, a rate or a channel count.
+- Audio has one accessor under the same discipline (`pica_audio_at`, §7.6,
+  §7.7): `PICA_OK` fills a `pica_audio_t` (codec, channels, bits_per_sample,
+  sample_rate, asset); `PICA_ERR_MISSING` writes nothing and means codec
+  NONE; `PICA_ERR_CRC` / `PICA_ERR_BOUNDS` write nothing at all. The reader
+  prefers `AUDIO2`, falls back to `AUDIO`, refuses a repeated frame or a
+  disagreement between both frames, and never invents a codec, a rate, a bit
+  depth or a channel count.
 - Storage only through the caller-supplied block-device vtable
   (`pica_io_t`: the V1 `kin_flash_io_t` shape — `read` / `write` / `erase` /
   `capacity` / `erase_size`); the reader calls `read` and `capacity` only.
@@ -376,9 +453,10 @@ refusal (§14.4), not as a best guess at what the bytes might be.
   track pointing at a missing release, a tag outside the vocabulary (plus
   malformed ISRC/ISWC, unknown credit role, empty duration, non-increasing
   ids, non-ASCII fold), a malformed cover hash, a cover hash with no
-  `asset` row, an unknown audio codec, and an `AUDIO` value it cannot
-  represent (codec NONE carrying parameters, MP3 with a zero rate or a
-  channel count outside `1..2`, an asset id that is not a `u32`).
+  `asset` row, an unknown audio codec, and an `AUDIO`/`AUDIO2` value it
+  cannot represent (codec NONE carrying parameters, a non-MP3 codec missing
+  `audio_bits_per_sample` or with illegal bits, an illegal channel count or
+  zero rate, a non-MP3 record with asset 0, an asset id that is not a `u32`).
 - Art is a pure function of the release's **content address**: the
   packer derives a source image from the `asset` hash — every cover asset in
   the shipped catalog is a 0-byte stand-in (§12, "Mapping rules"), so today
@@ -393,20 +471,25 @@ refusal (§14.4), not as a best guess at what the bytes might be.
   that reference them.
 - Audio emission is **per record and derived, not literal**: the values come
   from the track's own `audio_codec` / `audio_sample_rate` / `audio_channels`
-  when it declares them, and otherwise from the fixture set's encoder — MP3
-  at 44.1 kHz stereo, which is also the device's only decoder. The packer
-  writes the track's `audio` id into BOTH the core (§6) and the `AUDIO` frame
-  (§7.6), so the reader's agreement check can never fail on packer output. It
-  prints the resulting `(codec, channels, rate)` census with the section
-  table, so a pack run states the distribution instead of leaving it to be
-  re-parsed. The shipped catalog prints one row for all ten records, every
-  one `declared`, because every seeded row carries all three fields (§14.6);
-  nothing in it takes the packer's default.
+  (and `audio_bits_per_sample`) when it declares them, and otherwise from
+  the fixture set's encoder — MP3 at 44.1 kHz stereo / 16-bit output, which
+  is also the device's only decoder. The packer emits `AUDIO` for MP3 records
+  (old-reader compatibility) and for an explicit `NONE`, and `AUDIO2` for
+  every record that has audio with asset != 0; non-MP3 records carry **only**
+  `AUDIO2` (an old reader skips 0x000B by size and reads no audio). It writes
+  the track's `audio` id into BOTH the core (§6) and the audio frame(s)
+  (§7.6–§7.7), so the reader's agreement checks can never fail on packer
+  output. It prints the resulting `(codec, channels, bits, rate)` census with
+  the section table. The shipped catalog prints one row for all ten records,
+  every one `declared`, because every seeded row carries all three fields
+  (§14.6); nothing in it takes the packer's default. The asset key for a
+  codec is `audio/<sha256>.<ext>` (mp3/wav/flac/aac/opus/ogg/m4a), but the
+  manifest `key` stays the authority.
 - The packer reports bytes per section and refuses a pack over the declared
   budget (`--budget`, default 8388608 = 8 MiB, a **storage** policy cap:
   the catalog lives on block storage). `--budget 1179648` is the OPT-IN
   inline path, where `APP_MAX_SIZE` applies — and it **accepts** this
-  catalog, which is 676,888 B with 502,760 B of the window free; inlining
+  catalog, which is 677,048 B with 502,600 B of the window free; inlining
   stays opt-in because the window is a transport bound, not a design input.
   `docs/BUDGET.md` §1 has the constraint ordering and §13.6 the measurement
   plus both sides of that gate.
@@ -451,7 +534,7 @@ function of the release count. The image totals of that transition belong to
 the 16- and 20-release artefacts this repository no longer ships — quoting
 them here would describe a pack nothing in the tree builds, and
 `tests/test_pack.py` refuses those literals outright (see the comment on
-`STALE_DOC_LITERALS`). Today: 1,130 B of record section and 673,964 B of art
+`STALE_DOC_LITERALS`). Today: 1,290 B of record section and 673,964 B of art
 for ten records over ten releases — the measurements at the top of this file.
 
 ## 11. Amendment record — the AUDIO frame is added
@@ -479,9 +562,54 @@ change with a decoder behind it, not a new constant.
 **Why no version bump.** It is additive in both directions and moves no
 existing byte: an old reader skips the new id, and a new reader opens an old
 image with every record reporting codec NONE (§7.6). The cost is stated in
-§7.3: 14 bytes per record, 140 B over the shipped ten-record catalogue, which
-is 0.02% of the 676,888 B image — and the inline-into-firmware path now
-accepts the catalog (§9), though inlining stays opt-in.
+§7.3: 14 bytes per record, 140 B over the shipped ten-record catalogue — and
+the inline-into-firmware path accepts the catalog (§9), though inlining stays
+opt-in.
+
+### 11.1 Amendment record — the AUDIO2 frame is added (pica 2.1.0)
+
+**What changed.** Registered frame `0x000B` (`AUDIO2`, §7.7) is added: codec
+(u16 LE, values 1..7), channels, `bits_per_sample`, sample rate and asset id
+— 12 payload bytes, 16 on the wire. It is additive: no existing header field,
+core field or frame payload moved. The project version moves **2.0.0 → 2.1.0**
+(`pica/CMakeLists.txt`); the header's wire `version` stays `2`, because old v2
+readers must still open new images and skip `0x000B` by size.
+
+**Compatibility rules (ADR 0007 §2).**
+
+- `AUDIO` (`0x000A`) stays **frozen MP3-only** (`0` NONE, `1` MP3).
+- New readers prefer `AUDIO2` and fall back to `AUDIO`. A record carrying both
+  must agree on codec 1/MP3 and the shared fields (channels, sample_rate,
+  asset); disagreement is `PICA_ERR_CRC`.
+- `AUDIO2` is read independently; a repeated `AUDIO2` is `PICA_ERR_CRC` (as is
+  a repeated `AUDIO`).
+- Old readers skip unknown `0x000B` by size → a record carrying only `AUDIO2`
+  reads as no audio (safe playback refusal, never a wrong decode).
+- Packer: emits `AUDIO` for MP3 records (old-reader compatibility) and
+  `AUDIO2` for every record that has audio; non-MP3 records carry only
+  `AUDIO2`. An explicit `NONE` record keeps `AUDIO` only (`AUDIO2` has no
+  NONE codec and requires asset != 0).
+
+**Codec enum and bit depths.** `AUDIO2` codec values: `1` MP3, `2` WAV PCM,
+`3` FLAC, `4` AAC, `5` Opus, `6` Vorbis, `7` ALAC (4..7 reserved wire values
+until their crates land). Legal `bits_per_sample`: MP3 16, WAV 8/16/24/32,
+FLAC 8/16/24, Vorbis 16, ALAC 16/24/32, AAC/Opus 16 until their crates state
+otherwise. `channels` 1..2, `sample_rate > 0`, `asset != 0`.
+
+**Asset key.** `audio/<sha256>.<ext>`, ext per codec: mp3→`mp3`, wav→`wav`,
+flac→`flac`, aac→`aac`, opus→`opus`, vorbis→`ogg`, alac→`m4a`. The
+manifest `key` remains the authority; the catalog schema/validate and
+`catalog/docs/RELEASE_SONG.md` accept the extension set and
+`bits_per_sample` (ingest still normalises to MP3 — host-tool work is WP-C).
+
+**What the golden cost.** The shipped pack has ten MP3 records, so each
+record now carries `AUDIO` (14 B) + `AUDIO2` (16 B): records+frames moves
+1,130 → 1,290 B and the image **677,048 B** (`sha256
+a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9`). The
+pre-AUDIO2 pack is retained byte-for-byte as
+`fixtures/catalog.seed.audio-v1.pack` so the fallback path has a committed
+old-format vector; the packer no longer emits that byte stream (WP-C's
+golden parity target is the new digest).
 
 ## 12. The master, seeding, and the authoring path
 
@@ -563,10 +691,10 @@ the id's source (§15.1).
 | The Low End Theory | A Tribe Called Quest | Jazz (We've Got) | `569d7d14cae1` | 4,864,253 | 304 s |
 | Vespertine | Björk | It's Not Up To You | `5900eee7e227` | 4,946,272 | 309 s |
 
-The ten files total **56,683,742 B (56.7 MB)**, all MP3 / 44100 Hz / 2 ch.
-None of it is in the pack: the image carries 14 bytes per record naming the
-content address, and `audio/<sha256>.mp3` is the SAME key on the board's eMMC
-and in R2. `fixtures/audio/provenance.json` is the audit — for each digest,
+The ten files total **56,683,742 B (56.7 MB)**, all MP3 / 16-bit / 44100 Hz /
+2 ch. None of it is in the pack: the image carries 30 bytes per MP3 record
+(`AUDIO` 14 + `AUDIO2` 16) naming the content address, and
+`audio/<sha256>.mp3` is the SAME key on the board's eMMC and in R2. `fixtures/audio/provenance.json` is the audit — for each digest,
 the Discogs video it came from, the track it was attached to, the ffprobe
 facts and the byte count — and `fixtures/catalog.assets.json` is the manifest
 a host resolves the 32-bit id through (§15.2).
@@ -691,7 +819,7 @@ become device ids. The pack's record/artist/album ids are ours
   format is frozen — no asset section exists to reference". That was false
   when it was written and is false now: §7.5 defines the release art
   section, `src/art.c` implements its accessor, and the shipped pack carries
-  it — 673,964 B of the 676,888 B image (measurements, top of this file).
+  it — 673,964 B of the 677,048 B image (measurements, top of this file).
   The sentence that survives is the narrower, true one: records carry no art
   id, so `art_asset` stays `0`; the pixels are found by release id through
   `pica_release_art_at`.
@@ -715,24 +843,23 @@ Recorded fixtures → the full 20-album seed (the input to the prune):
   `sha256 989d76ef2649f03e0fa718b09508be196fcba2ce9153ffaf7af0d1547f170307`.
   It does **not** match the committed `catalog.seed.jsonl` — that is the
   pruned ten-song catalogue, not a stale copy.
-- Three independent packs of that master are byte-identical, and they are
-  `sha256 b08825d6528576afb6810f2fa1d50dcd59a3085d17a33797e24c535faf62d814`
-  (measure it with `--budget 8388608` raised to the storage cap, so the
-  determinism is what is measured and not the window).
+- Three independent packs of that master are byte-identical (measure with
+  `--budget 8388608` raised to the storage cap, so the determinism is what is
+  measured and not the window). Its pre-AUDIO2 digest is retired by §11.1 and
+  no longer quoted.
 
   That master's pack is a DIFFERENT artefact from the shipped image: it is
   the twenty-release, 213-record image, it is built from `seed-all`'s export
   alone (no prune, no vendored audio), and it exceeds the 1,179,648 B
-  application window, so it is not shippable inline. Its digest above is the
-  claim, stated because a digest is the only falsifiable form of a
-  determinism proof — checkable against a run, rather than a sentence nobody
-  can test. **Its byte totals are deliberately not quoted.** They describe an
-  artefact this repository does not ship, at a different release count, and a
-  document that carries both a shipped and an unshipped total is exactly how
-  the shipped figure drifted twice; `tests/test_pack.py` refuses those
-  literals by name. The shipped image's size and digest are in the
-  measurements block at the top of this file, and they are the only figures
-  `README.md` and `docs/BUDGET.md` may state.
+  application window, so it is not shippable inline. **Its digest moved with
+  the AUDIO2 amendment** (every record gains a 16-byte AUDIO2 frame) and is
+  not quoted here: not all twenty of that unshipped master's covers are
+  vendored in `fixtures/cover/`, so a current pack of it cannot be
+  reproduced from this tree without regenerating covers. Its byte totals are
+  deliberately not quoted for the same reason as before; `tests/test_pack.py`
+  refuses the retired literals by name. The shipped image's size and digest
+  are in the measurements block at the top of this file, and they are the
+  only figures `README.md` and `docs/BUDGET.md` may state.
 
 Shipped ten-song golden (what is committed today):
 
@@ -742,10 +869,10 @@ Shipped ten-song golden (what is committed today):
   `tests/test_audio_authoring.py::test_committed_master_equals_the_pipeline`
   runs it, with the download's effect replayed from
   `fixtures/audio/provenance.json` (the only step that needs the network).
-- `sha256 0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a`
+- `sha256 a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9`
   for the pack, identical from independent packs, and
   `picapack check fixtures/catalog.seed.jsonl fixtures/catalog.seed.pack`
-  reproduces the committed **676,888 bytes** byte for byte.
+  reproduces the committed **677,048 bytes** byte for byte.
 
 ### 12.8 Pack section sizes and budget
 
@@ -759,20 +886,20 @@ pica pack section sizes (bytes):
   roles          18
   strings        1519
   art            673964
-  records+frames 1130
-  total          676888
+  records+frames 1290
+  total          677048
   budget         8388608
   art            10 release(s), 673600 B of pixels
   art medallion  619520 B (10 x 176x176)
   art tile       54080 B (10 x 52x52)
-  audio          10 record(s) x MP3/44100 Hz/2 ch (declared)
+  audio          10 record(s) x MP3/16-bit/44100 Hz/2 ch (declared)
 ```
 
-676,888 of 1,179,648 B — **502,760 bytes of headroom (42.6% free)**, at
+677,048 of 1,179,648 B — **502,600 bytes of headroom (42.6% free)**, at
 **67,396 B per further release** (67,360 B of pixels + 36 B of table, the
 same arithmetic §13.6 states). The audio is not in this table: 56.7 MB of MP3
-sits beside the image under `audio/<sha256>.mp3`, and the image pays 14 bytes
-per record to name it (§15).
+sits beside the image under `audio/<sha256>.mp3`, and the image pays 30 bytes
+per MP3 record (`AUDIO` 14 + `AUDIO2` 16) to name it (§15).
 
 That headroom is new. Inlining the pack into the firmware image was
 **refused** while the catalog carried all twenty releases; the ten-song
@@ -808,7 +935,7 @@ Consequences to know before running the loop:
   command with the budget you mean: an unqualified `pack` does not fail.
 - The window is hardware, so raising `DEFAULT_BUDGET` would only produce an
   image the flashing tool rejects. To ship more releases:
-  1. **prune and vendor more audio** — the shipped image has 502,760 B free,
+  1. **prune and vendor more audio** — the shipped image has 502,600 B free,
      which is room for about seven more releases at today's geometry
      (§12.8), each needing its own vendored master;
   2. **shrink the art geometry** — e.g. medallion 176→160, tile 52→48:
@@ -842,7 +969,7 @@ Consequences to know before running the loop:
    (`tests/test_pack.py::test_frame_asset_agrees_with_the_core`); they do not
    notice a stale human-readable row for an id no record names.
 6. Check the pack fits **before** committing: the ceiling for the opt-in
-   inline path is 1,179,648 B, the shipped image occupies 676,888 B of it,
+   inline path is 1,179,648 B, the shipped image occupies 677,048 B of it,
    and each release costs 67,396 B of art. A `pack` that refuses is the
    budget talking, not a bug.
 7. Extend this section's tables (the `shipped` column, and §12.2), and if a
@@ -1027,29 +1154,30 @@ pica pack section sizes (bytes):
   roles          18
   strings        1519
   art            673964
-  records+frames 1130
-  total          676888
+  records+frames 1290
+  total          677048
   budget         8388608
   art            10 release(s), 673600 B of pixels
   art medallion  619520 B (10 x 176x176)
   art tile       54080 B (10 x 52x52)
-  audio          10 record(s) x MP3/44100 Hz/2 ch (declared)
+  audio          10 record(s) x MP3/16-bit/44100 Hz/2 ch (declared)
 ```
 
 - Art table: `4 + 10 * 36 = 364 B`. Payloads: `10 * 67,360 = 673,600 B`.
   Section: **673,964 B**, which is 99.6% of the image.
-- `records+frames` 1,130 B: 10 records at 36 B of core each (360 B) plus 770 B
-  of frames — `ARTIST` 80, `CREDIT` 320, `LABEL` 80, `RELEASED` 80, `TAGS` 70
-  and `AUDIO` 140 (10 x 14, §15). No record in this catalog carries `ISRC` or
-  `USER`. The per-record thumbnails are gone, so the record section is what
-  the music's metadata costs and nothing more.
-- Image: **676,888 B** for 10 releases. Each further release adds **67,396 B**
+- `records+frames` 1,290 B: 10 records at 36 B of core each (360 B) plus 930 B
+  of frames — `ARTIST` 80, `CREDIT` 320, `LABEL` 80, `RELEASED` 80, `TAGS` 70,
+  `AUDIO` 140 (10 x 14, §7.6) and `AUDIO2` 160 (10 x 16, §7.7). No record in
+  this catalog carries `ISRC` or `USER`. The per-record thumbnails are gone,
+  so the record section is what the music's metadata costs and nothing more.
+- Image: **677,048 B** for 10 releases. Each further release adds **67,396 B**
   (67,360 of pixels + 36 of entry) plus a few hundred bytes of strings and
   record frames, not 67,360 x its track count.
 - The audio itself is NOT here: 10 assets, 56.7 MB, referenced by content
-  address (`audio/<sha256>.mp3`) and never inlined. The pack pays 14 B per
-  record to name the id and nothing for the bytes.
-- `sha256 0220035df81bf2a1f3c526fd5fc1de9af76bf329525cec425ba5f4336b490b4a`
+  address (`audio/<sha256>.mp3`) and never inlined. The pack pays 30 B per
+  MP3 record (14 `AUDIO` + 16 `AUDIO2`) to name the id and nothing for the
+  bytes.
+- `sha256 a670d664c9ceaf2cc67f001351307b153eb67931928c115f79b9aff1fe4b3ce9`
   — identical from independent packs (two `picapack` runs on the JSONL in
   `tests/test_pack.py` plus the committed file, so three hashes; and the
   `--check` path re-derives it).
@@ -1071,9 +1199,9 @@ cap (8,388,608 B), and the window applies only to the deliberate inline path —
 which **now accepts this catalog**:
 
 ```
-  676,888 B pack
+  677,048 B pack
 1,179,648 B APP_MAX_SIZE
-  502,760 B free (42.6%), so `--budget 1179648` exits 0 and writes the same bytes
+  502,600 B free (42.6%), so `--budget 1179648` exits 0 and writes the same bytes
 ```
 
 Both sides of that gate are asserted, not avoided:
@@ -1103,13 +1231,13 @@ refusal.
 
 | Option | Art bytes | Image | vs the 1,179,648 B window | Cost |
 |---|---|---|---|---|
-| **as shipped** (176 + 52, RGB444, block storage) | 673,964 | 676,888 | 502,760 free — inline possible, not done | none; this is the design |
+| **as shipped** (176 + 52, RGB444, block storage) | 673,964 | 677,048 | 502,600 free — inline possible, not done | none; this is the design |
 | 144 + 48, inline (the stopgap, tried and reverted) | 461,164 | 464,088 | 715,560 free | `leafos/src/pack.c:385-386` draws nothing at 144, and the detail face loses 32 px for a tooling buffer |
 | 176 + 52, art moved out by hash | 364 (table only) | ~3.3 KB | 1,176,360 free | a format + read-path change, not a budget tweak |
 | two sizes, RGB222, one byte per pixel | 337,164 | 340,088 | 839,560 free | breaks the dither-at-blit rule (§13.3) and stores panel levels, so the picture is wrong to buy a fit nobody needs |
 
 Neither half of the image is where the space goes any more: the pack is
-676,888 B and the audio beside it is 56.7 MB, addressed by content
+677,048 B and the audio beside it is 56.7 MB, addressed by content
 (`audio/<sha256>.mp3`) and shared with the website. Moving art to block
 storage as **content-addressed objects keyed by the release's
 `cover_sha256`** — the shape audio already uses — would shrink the image to a
@@ -1169,13 +1297,13 @@ not the constraint.
   (§7.5).
 - **No art in this change's scope beyond the numbers.** The catalogue became
   ten songs with real audio, so every count on this page moved (10 releases,
-  10 records, 676,888 B); the art pipeline itself did not. `docs/THUMBS.md` is
+  10 records, 677,048 B); the art pipeline itself did not. `docs/THUMBS.md` is
   superseded in full and is left as history in git.
 
-## 14. The AUDIO frame
+## 14. The AUDIO and AUDIO2 frames
 
-Source: `docs/AUDIO.md:1-316`, absorbed and condensed. The wire layout is
-§7.6; the amendment that added the frame is §11. Every recording the seeder
+Source: `docs/AUDIO.md:1-316`, absorbed and condensed. The `AUDIO` wire layout
+is §7.6 and its amendment is §11; `AUDIO2` is §7.7 and §11.1. Every recording the seeder
 writes declares its codec, sample rate and channel count
 (`tools/picauthor/migrations/0003_audio.sql`), derived from the recorded
 fixture — so the shipped pack states what the bytes are and the packer's
@@ -1201,12 +1329,14 @@ the 4-byte frame header. Fields, offsets and units are §7.6; the table is not
 restated here, because a second copy is how the two halves drifted before.
 
 ```
-per record:  4 (id u16, size u16) + 10 (payload)      = 14 B
-shipped:     10 records x 14 B                        =    140 B
-image total: 676,888 B (10 releases, 10 audio assets) = 676,888 B
+AUDIO per record:  4 (id u16, size u16) + 10 (payload) = 14 B
+AUDIO2 per record: 4 (id u16, size u16) + 12 (payload) = 16 B
+shipped:           10 x (14 + 16)                      = 300 B
+image total:       677,048 B (10 releases, 10 audio assets)
 ```
 
-That is **140 B of the image — 0.02% of it**. The art table is the pack:
+That is **300 B of the image — 0.04% of it** (140 B `AUDIO` + 160 B
+`AUDIO2`). The art table is the pack:
 673,600 B of pixels for ten releases (§13.6), so audio METADATA is not a budget
 question at all. The audio BYTES are a different matter: 56.7 MB, referenced
 by content address and never inline (§15), because the inlining window is
@@ -1216,31 +1346,42 @@ The frame is **not** stamped out of the core's `duration_s` or any other
 existing field: a decoder needs three values the format did not have, and
 `duration_s` (§6) is a display length in whole seconds, not a rate.
 
-### 14.3 The codec enum is two values wide, on purpose
+### 14.3 The codec enums: legacy AUDIO frozen at two values, AUDIO2 at seven
 
 ```
+AUDIO (0x000A, frozen MP3-only enum):
 0  NONE   this record states no audio metadata at all
 1  MP3    MPEG-1/2 Layer III
+
+AUDIO2 (0x000B, full enum, ADR 0007 §2):
+1  MP3
+2  WAV PCM
+3  FLAC
+4  AAC    (reserved wire value until its crate lands)
+5  Opus   (reserved wire value until its crate lands)
+6  Vorbis
+7  ALAC
 ```
 
-That is the whole enum. The device's only decoder is **minimp3**
-(`kin-engines/noctilio/src/codec/mp3_embedded.c`), so any other value would be
-a wire format advertising a capability the firmware does not have — a client
-would read `codec = 2` and have to invent a branch that cannot work. A wire
-value exists only if something can decode it, which is why this is a two-value
-enum and not a table of plausible audio formats.
+The legacy `AUDIO` frame stays exactly two values wide: the device's only
+decoder for it is **minimp3** (`noctilio/src/codec/mp3_embedded.c`), so a
+legacy value beyond `0`/`1` would advertise a capability that does not exist.
+`AUDIO2` is where the enum widens; 4..7 are reserved values that a reader
+validates (codec range and legal bit depth) but cannot decode until their
+crates land (WP-E). Legal `bits_per_sample` per codec is the table in §7.7.
 
 Consequences worth stating:
 
-- **An unknown codec is a refusal, not a fallback.** A frame with
-  `codec >= 2` is `PICA_ERR_CRC` (§14.5): the reader has no order to "try MP3
-  anyway" and no decoder may be handed a value the firmware cannot honour.
+- **An unknown codec is a refusal, not a fallback.** In legacy `AUDIO` a
+  `codec >= 2` is `PICA_ERR_CRC`; in `AUDIO2` codec `0` or `>= 8` is
+  `PICA_ERR_CRC` (§14.5): no decoder may be handed a value the firmware cannot
+  honour.
 - **A codec NONE frame carries no parameters.** `sample_rate` and `channels`
-  must both be `0`, and `asset` must be `0`. A NONE that also claimed 44.1 kHz
-  stereo would mean two things at once, so it refuses.
+  must both be `0`; `NONE` exists only in legacy `AUDIO` (`AUDIO2` has no NONE
+  codec and requires `asset != 0`).
 - **Widening the enum is a wire change with a decoder behind it**, not a
-  constant edit: it needs a format amendment (§11) and a decoder that passes a
-  test.
+  constant edit: `AUDIO2` did it additively (§11.1), and each new codec still
+  needs a decoder that passes a test.
 
 ### 14.4 Bare Hz, and refusal is not a default
 
@@ -1256,10 +1397,10 @@ This is the rule that matters most:
 
 | State | Meaning | Client behaviour |
 |---|---|---|
-| no `AUDIO` frame (`PICA_ERR_MISSING`) | the record states nothing | refuse playback |
-| `codec = NONE` | the record states it has no audio | refuse playback |
+| no `AUDIO` and no `AUDIO2` frame (`PICA_ERR_MISSING`) | the record states nothing (or only an unknown 0x000B on a pre-000B reader) | refuse playback |
+| legacy `codec = NONE` | the record states it has no audio | refuse playback |
 | `codec = MP3`, `asset = 0` | parameters known, bytes not provisioned | refuse playback |
-| `codec = MP3`, `asset != 0` | decodable | decode |
+| `AUDIO2` (or legacy MP3) with `asset != 0` | parameters complete | decode with that codec/channels/bits/rate |
 
 **How the asset id is derived (it is a content address, not a row number).**
 `asset` is the **first four bytes of the audio's sha256, big-endian**, and `0`
@@ -1275,8 +1416,9 @@ refuses a declared hash whose id does not match its first four bytes, or which
 is zero, so "declared parameters, no bytes" cannot be emitted by accident
 again. The full digest stays in the master and in
 `fixtures/catalog.assets.json`, and the **same key names both media**:
-`audio/<sha256>.mp3` is the path on the board's eMMC and the object key on R2.
-A host resolves the 32-bit id through that manifest; it never has to guess or
+`audio/<sha256>.<ext>` (ext per codec, §7.7; `audio/<sha256>.mp3` for the
+shipped MP3s) is the path on the board's eMMC and the object key on R2. A
+host resolves the 32-bit id through that manifest; it never has to guess or
 re-hash.
 
 Every "no metadata" case is a refusal, and the reader never fills one in:
@@ -1293,24 +1435,30 @@ pica_audio_t *out)` in `src/audio.c`:
 
 | Case | Returns | Writes |
 |---|---|---|
-| frame present and self-consistent | `PICA_OK` | codec, channels, sample_rate, asset |
-| no `AUDIO` frame | `PICA_ERR_MISSING` | **nothing** — codec stays NONE |
-| `size != 10`, unknown codec, NONE with parameters, MP3 at 0 Hz, MP3 with 0 or 3 channels, `asset` differing from the core's, or two `AUDIO` frames | `PICA_ERR_CRC` | **nothing** |
+| `AUDIO2` present and self-consistent (preferred; with or without agreeing `AUDIO`) | `PICA_OK` | codec, channels, bits_per_sample, sample_rate, asset |
+| no `AUDIO2`, legacy `AUDIO` present and self-consistent | `PICA_OK` | same; MP3 reads `bits_per_sample = 16`, NONE reads `0` |
+| neither `AUDIO` nor `AUDIO2` frame | `PICA_ERR_MISSING` | **nothing** — codec stays NONE |
+| any malformed/self-disagreeing frame: wrong size; codec outside the frame's enum; channels outside 1..2 (legacy NONE: 0); illegal bits; rate 0; `AUDIO2` asset 0; asset differing from the core's; legacy NONE with parameters; repeated `AUDIO` or `AUDIO2`; or both frames present without agreeing on codec 1/MP3 and the shared fields | `PICA_ERR_CRC` | **nothing** |
 | payload outside the image | `PICA_ERR_BOUNDS` | **nothing** |
 | NULL catalogue, NULL record, NULL `out` | `PICA_ERR_ARG` | **nothing** |
 
-Two of those refusals are stricter than the other typed getters, and both
-are deliberate:
+A malformed `AUDIO2` is never hidden by falling back to a valid `AUDIO`, and
+the stricter refusals are deliberate:
 
-- **a second `AUDIO` frame is refused.** `ARTIST` and `CREDIT` are repeatable
-  and order-significant; a decoder handed two parameter sets would have to
-  guess, so `AUDIO` is a singleton with teeth.
+- **a second `AUDIO` or a second `AUDIO2` frame is refused.** `ARTIST` and
+  `CREDIT` are repeatable and order-significant; a decoder handed two
+  parameter sets would have to guess, so both audio frames are singletons
+  with teeth.
+- **both frames present must agree on codec 1/MP3 and the shared fields**
+  (channels, sample_rate, asset). A legacy `NONE` beside an `AUDIO2` is a
+  contradiction, not a preference for `AUDIO2`.
 - **the frame's `asset` must equal the core's `audio_asset`.** The packer
   writes one value into both places, so packer output can never trip this;
   hand-edited or corrupted images can, and should.
 
-`pica_frame_is_known(0x000A)` is 1 (`src/reader.c`), which is what makes the
-frame addressable through `pica_frame_at`/`pica_frame_bytes` at all.
+`pica_frame_is_known(0x000A)` and `pica_frame_is_known(0x000B)` are 1
+(`src/reader.c`), which is what makes both frames addressable through
+`pica_frame_at`/`pica_frame_bytes` at all.
 
 The accessor uses the public frame API only — it shares no private helper with
 `src/reader.c`, the same way `src/art.c` keeps its own bounded read — and it
@@ -1365,38 +1513,49 @@ the wire: `44100`, never `44`, `44.1` or `44k`. There is no unit conversion on
 either path, which is the point.
 
 **The packer's rules, and its retained default.** The packer
-(`tools/picapack/picapack.py`, `audio_descriptor`) emits exactly one `AUDIO`
-frame per record, after the `USER` frames, and writes the track's `audio` id
-into both the core and the frame. Values are **derived from the master, never
-from a literal in the packer**:
+(`tools/picapack/picapack.py`, `audio_descriptor`) emits `AUDIO` for MP3
+records (old-reader compatibility) and for an explicit `NONE`, and `AUDIO2`
+for every record that has audio with asset != 0; non-MP3 records carry only
+`AUDIO2`. Frames follow the `USER` frames, and the track's `audio` id is
+written into both the core and the frame(s). Values are **derived from the
+master, never from a literal in the packer**:
 
-| Source | Codec | Rate | Channels | Census says |
-|---|---|---|---|---|
-| track declares `audio_codec` / `audio_sample_rate` / `audio_channels` | as declared | as declared (Hz) | 1 or 2 | `declared` |
-| track declares nothing | MP3 | 44100 | 2 | `packer default: the master declares nothing` |
+| Source | Codec | Rate | Channels | Bits | Census says |
+|---|---|---|---|---|---|
+| track declares `audio_codec` / `audio_sample_rate` / `audio_channels` (and `audio_bits_per_sample` where required) | as declared | as declared (Hz) | 1 or 2 | declared; MP3 defaults to 16 | `declared` |
+| track declares nothing | MP3 | 44100 | 2 | 16 | `packer default: the master declares nothing` |
 
 The defaults stay for a hand-written or third-party master (MP3 at 44.1 kHz
-stereo — the fixture set's encoder and the device's only decoder). They are
-**not** load-bearing for our seed: the census printed by `pack` reports which
-records took them, so the claim is a number in the output rather than a
-sentence in a doc.
+stereo, 16-bit output — the fixture set's encoder and the device's only
+decoder). Non-MP3 codecs require `audio_bits_per_sample` explicitly because
+WAV/FLAC/ALAC have several legal widths. They are **not** load-bearing for
+our seed: the census printed by `pack` reports which records took them, so
+the claim is a number in the output rather than a sentence in a doc.
+
+**Accepted inputs and no conversion.** `picapack` does not sniff or transcode
+audio bytes; `audio_codec` is a declared master field. Accepted names are
+`NONE`, `MP3`, `WAV`, `FLAC`, `AAC`, `OPUS`, `VORBIS` and `ALAC` (the AUDIO2
+enum; 4..7 reserved wire values). The MP3 authoring/transcode path
+(`tools/picauthor/audio_fetch.py`, ffmpeg/LAME) is unchanged.
 
 It **refuses** (named reason, non-zero exit) rather than inventing: an unknown
-codec, codec NONE carrying a rate/channel count/asset, MP3 with a zero rate,
-a channel count outside `1..2`, or an asset id that is not a `u32`. The
-authoring gate refuses the same values earlier, naming the row instead of a
-byte offset (`picauthor.check_conn`, `picauthor.py:1141-1200`).
+codec, codec NONE carrying a rate/channel count/bits/asset, a codec with a
+zero rate or a channel count outside `1..2`, illegal or missing bits for a
+non-MP3 codec, a non-MP3 record with asset 0 (`AUDIO2` refuses asset 0), or an
+asset id that is not a `u32`. The authoring gate refuses the same values
+earlier, naming the row instead of a byte offset (`picauthor.check_conn`,
+`picauthor.py:1141-1200`).
 
 **The shipped census, as packed.** `picapack.py pack` prints it with the
 section table:
 
 ```
-  audio          10 record(s) x MP3/44100 Hz/2 ch (declared)
+  audio          10 record(s) x MP3/16-bit/44100 Hz/2 ch (declared)
 ```
 
 All ten are stereo because all ten were ENCODED that way by
 `tools/picauthor/audio_fetch.py` (`-ac 2 -ar 44100 -c:a libmp3lame`), and the
-AUDIO frame states what the bytes are. The old fixture set declared a
+AUDIO/AUDIO2 frames state what the bytes are (MP3 output width 16). The old fixture set declared a
 mono/stereo split derived from Discogs' pressing notes; once real audio
 exists, the encoder is the authority, not the pressing description. A
 recording that is genuinely mono would be encoded `-ac 1` and the census would
@@ -1425,8 +1584,8 @@ show it.
 
 | Gate | What it proves |
 |---|---|
-| `ctest --preset host-debug` → `test_audio` | the 14/10-byte sizing, the fields in order, `44100 = 0xAC44` LE, OK / MISSING / CRC / BOUNDS / ARG, and that every refusal writes not one byte of the caller's struct (`tests/test_audio.c`, 119 checks) |
-| `picapack.py --selftest` inside `pack-layout` | byte-identical repack, one AUDIO frame per record, frame asset == core asset, declared values win over defaults, the provenance split reported (default / declared), and both audio refusals named |
+| `ctest --preset host-debug` → `test_audio` | the 14/10-byte AUDIO and 16/12-byte AUDIO2 sizing, fields in order, legacy fallback (MP3 → 16-bit), AUDIO2-only non-MP3 records, agreeing/disagreeing both-frames, repeated frames, illegal codec/channels/bits/rate/asset, OK / MISSING / CRC / BOUNDS / ARG, and that every refusal writes not one byte of the caller's struct (`tests/test_audio.c`, 302 checks) |
+| `picapack.py --selftest` inside `pack-layout` | byte-identical repack, AUDIO on MP3/NONE records, AUDIO2 on every record with audio, non-MP3 records carry only AUDIO2, frame asset == core asset, declared values win over defaults, the provenance split reported (default / declared), and the audio refusals named |
 | `picauthor --selftest` | migrate-from-scratch includes `0003_audio.sql`, every seeded recording declares MP3/44100/<ch>, the channel count comes from the fixture (`Mono` → 1, unstated → 2, both refused), the re-exported JSONL carries the fields, and an `AAC` codec is refused with the row named |
 | `pack-layout` (`tests/test_pack.py`) | a second implementation parses the shipped pack and checks the census against the fixtures, the per-record byte cost, the frame/core agreement, the derivation from a master that declares other values, that every seeded recording row declares its descriptor, and that the packer's own census reports zero defaulted records for our seed while still reporting `packer default` for a master that declares nothing |
 | `test_audio_authoring` (`tests/test_audio_authoring.py`) | the authoring path end to end: the nullable columns, `seed-all` writing all three on 213 recordings, the channel count matching each fixture's `formats[].descriptions`, a re-export carrying them on every recording row, byte-identical reseed, and the fallback still applying to a hand-written master |
@@ -1436,7 +1595,8 @@ show it.
 
 - **No decoder and no playback.** This stage makes a record able to describe
   its audio; the MP3 decode path and the queue are separate stages
-  (`KIN-AGENTS/docs/GROUNDWORK.md` §5.1 items 4–7).
+  (`KIN-AGENTS/docs/GROUNDWORK.md` §5.1 items 4–7). Codecs 4..7 are wire
+  values only until their crates land (ADR 0007 WP-E).
 - **No `block_size`.** V1 carried a 16-bit ADPCM block alignment
   (`kin_catalog.h:86`); MP3 is a bitstream, not a block codec, so there is
   nothing for that field to mean here. If a block codec is added, it comes
@@ -1460,7 +1620,7 @@ half** — where the audio actually lives, how its 32-bit id is derived, and how
 a host turns that id into a file without hashing anything.
 
 The one-sentence version: **the image carries ids, never bytes.** The shipped
-catalog's audio is 56.7 MB; the image that references it is 676,888 B
+catalog's audio is 56.7 MB; the image that references it is 677,048 B
 (`docs/BUDGET.md` §2).
 
 ### 15.1 The id rule
@@ -1588,8 +1748,9 @@ client that holds only `id` can ask the manifest for the key and read either
 medium. Nothing about the bytes — bitrate, duration, channels — is inferred
 from the path; those live in the `AUDIO` frame and the manifest.
 
-The naming rule is `audio/<sha256>.mp3`: lowercase hex, no subdirectories, no
-release or track name in the path. A file whose bytes change is a different
+The naming rule is `audio/<sha256>.<ext>` (ext per codec: mp3/wav/flac/aac/
+opus/ogg/m4a, §7.7; the shipped files are `.mp3`): lowercase hex, no
+subdirectories, no release or track name in the path. A file whose bytes change is a different
 file with a different name, so a stale client can never read a replaced master
 under an old key: the id would no longer match the name.
 
@@ -1645,7 +1806,7 @@ selection and the provenance are committed, the masters are not.
 |---|---|
 | `tests/test_pack.py::test_frame_asset_agrees_with_the_core` | frame `asset` == core `audio_asset`, every value non-zero and equal to a manifest id |
 | `tests/test_pack.py::test_audio_census_equals_the_recorded_audio_descriptors` | each record's `(codec, channels, rate)` and `asset` equal the vendored bytes' descriptor and its digest prefix |
-| `tests/test_pack.py::test_audio_bytes_are_fourteen_per_record` | 14 bytes per record on the wire: the id costs nothing, the frame costs 14 |
+| `tests/test_pack.py::test_audio_bytes_are_fourteen_per_record` | 14 B `AUDIO` + 16 B `AUDIO2` per MP3 record on the wire (300 B for ten), plus the committed pre-AUDIO2 compatibility pack vector |
 | `tests/test_audio_authoring.py::test_committed_master_equals_the_pipeline` | the committed JSONL is reproduced by the pipeline, so the digests in it are machine-produced |
 | `tests/test_audio_authoring.py::test_committed_master_carries_the_vendored_audio` | every `audio_sha256` is a file on disk whose content hashes to its own name |
 | `tools/picapack/picapack.py` refusal | a declared hash whose id is not its first four bytes, or is zero, cannot be packed |
@@ -1690,7 +1851,7 @@ implementation, and none implemented without a declaration).
 | `pica_tag_bit` | pica.h:259 | `src/reader.c:364` | whether vocabulary bit `v` is set |
 | `pica_user_at` | pica.h:265 | `src/reader.c:396` | the `occ`-th `USER` frame's name and value |
 | `pica_release_art_at` | pica.h:300 | `src/art.c:117` | one release's `MEDALLION` or `TILE` pixels, or the size query (§13.5) |
-| `pica_audio_at` | pica.h:341 | `src/audio.c:36` | one record's codec, channels, bare-Hz rate and asset id (§14.5) |
+| `pica_audio_at` | pica.h:369 | `src/audio.c:51` | one record's codec, channels, bits_per_sample, bare-Hz rate and asset id, preferring AUDIO2 (§14.5) |
 | `pica_string_fold` | pica.h:348 | `src/catalog.c:381` | the folded bytes of string `sid` |
 | `pica_string_canon` | pica.h:350 | `src/catalog.c:398` | the canonical UTF-8 bytes of string `sid` |
 | `pica_vocab_name` | pica.h:354 | `src/catalog.c:415` | the folded name of vocabulary entry `v` |

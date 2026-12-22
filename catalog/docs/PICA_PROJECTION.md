@@ -1,8 +1,9 @@
 # PICA_PROJECTION — canonical → Pica v2 master
 
 Status: **projection only**. `docs/RELEASE_SONG.md`, the schema and
-`src/validate.py` remain the authority. `pica/` and its frozen v2 wire are not
-edited, and no global id, frame id, record core or asset manifest is added.
+`src/validate.py` remain the authority. `pica/`'s v2 wire gains only the
+additive `AUDIO2` amendment (`pica/docs/CATALOG.md` §7.7, §11.1, ADR 0007
+§2); this module adds no global id, frame id, record core or asset manifest.
 `src/project_pica.py` reads a validated `kin-release-song/1` document and
 returns `(master, losses)`; `tools/project_pica.py` is its CLI.
 
@@ -30,13 +31,22 @@ strings; `.codes` carries the unique codes) and nothing is projected.
 | `.tags` | sorted `song.tags`; every tag is in `vocabulary` |
 | `.custom` | `{custom[*].name: custom[*].value}` plus projected USER credits; omitted when empty |
 | `.audio_sha256` | `song.audio.sha256`, only when present |
-| `.audio_codec` / `.audio_channels` / `.audio_sample_rate` | `song.audio.codec` / `.channels` / `.sample_rate_hz`, in the exact names and units `picapack.audio_descriptor` reads (bare Hz int, u8 channels, `MP3`/`NONE` string) |
+| `.audio_codec` / `.audio_channels` / `.audio_sample_rate` / `.audio_bits_per_sample` | `song.audio.codec` / `.channels` / `.sample_rate_hz` / `.bits_per_sample`, in the exact names and units `picapack.audio_descriptor` reads (bare Hz int, u8 channels, `NONE`/`MP3`/`WAV`/`FLAC`/`AAC`/`OPUS`/`VORBIS`/`ALAC` string; `audio_bits_per_sample` only when the canonical audio carries `bits_per_sample`) |
 | `assets` | sorted unique set of all `audio.sha256` values plus `cover.sha256` |
 
 A `NONE` audio row projects codec `NONE`, rate `0`, channels `0`, `audio = 0`
-and no `audio_sha256`: `audio_descriptor` forbids any parameter alongside
-`NONE`. `art = 0` on every record: release art lives in the pack's release art
-section, not in a record frame.
+and no `audio_sha256`/`audio_bits_per_sample`: `audio_descriptor` forbids any
+parameter alongside `NONE`. An MP3 row without `bits_per_sample` lets the
+packer use the only legal MP3 output width (16); every non-MP3 codec carries
+`bits_per_sample` and projects `audio_bits_per_sample`. `art = 0` on every
+record: release art lives in the pack's release art section, not in a record
+frame.
+
+Packer emission follows ADR 0007 §2: MP3 records carry `AUDIO` (old-reader
+compatibility) **and** `AUDIO2` when the asset id is non-zero; `NONE` records
+carry `AUDIO` only; non-MP3 records carry **only** `AUDIO2`, so a pre-000B
+reader skips the unknown frame by size and reads the record as having no
+audio (safe refusal, never a wrong decode).
 
 A `USER` credit has no v2 credit role. It becomes
 `custom["credit:" + role_name.fold] = name.canon` and reports

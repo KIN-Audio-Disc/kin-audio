@@ -117,6 +117,8 @@ def project(doc: dict) -> tuple[dict, list[str]]:
             "audio_channels": audio["channels"],
             "audio_sample_rate": audio["sample_rate_hz"],
         }
+        if "bits_per_sample" in audio:
+            track["audio_bits_per_sample"] = audio["bits_per_sample"]
         if "released" in release:
             track["released"] = dict(release["released"])
         if "isrc" in identifiers:
